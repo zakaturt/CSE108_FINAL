@@ -1,0 +1,82 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #1c2330;
+  background: #f6f7f9;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 28px;
+  background: #1f3a5f;
+  color: #fff;
+}
+.welcome { margin-left: 20px; opacity: 0.85; }
+.page { max-width: 900px; margin: 28px auto; padding: 0 20px; }
+h2 { margin: 0 0 8px; font-size: 22px; }
+
+.login-wrap { min-height: 100vh; display: grid; place-items: center; }
+.login {
+  width: 340px;
+  padding: 28px;
+  background: #fff;
+  border-radius: 8px;
+  border: 1px solid #d9dde3;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.login h1 { margin: 0; font-size: 22px; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+input { padding: 8px 10px; border: 1px solid #b9c0cb; border-radius: 4px; font: inherit; }
+
+.btn {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 4px;
+  background: #2b6cb0;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.btn:hover:not(:disabled) { background: #245a94; }
+.btn.secondary { background: transparent; border: 1px solid currentColor; color: inherit; }
+.btn.danger { background: #b83232; }
+.btn.small { padding: 4px 10px; font-size: 13px; }
+
+.tabs { display: flex; gap: 4px; border-bottom: 2px solid #d9dde3; }
+.tabs button {
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  color: #4a5568;
+}
+.tabs button.active { border-color: #2b6cb0; color: #1c2330; font-weight: 600; }
+
+table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #d9dde3; }
+th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid #e6e9ee; }
+th { background: #eef1f5; font-weight: 600; }
+
+.error { color: #b83232; margin: 0; }
+.hint { color: #5b6573; font-size: 14px; }
+
+.panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 12px;
+  align-items: end;
+  margin: 0 0 18px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #d9dde3;
+  border-radius: 6px;
+}
+.panel .error,
+.panel .actions { grid-column: 1 / -1; }
