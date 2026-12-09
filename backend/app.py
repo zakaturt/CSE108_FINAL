@@ -91,8 +91,6 @@ def signup():
         return jsonify(error="Username must be 3–32 letters, numbers, or underscores"), 400
     if not display_name or len(display_name) > 80:
         return jsonify(error="Display name is required"), 400
-    if len(password) < 8:
-        return jsonify(error="Password must be at least 8 characters"), 400
     if User.query.filter(db.func.lower(User.username) == username.lower()).first():
         return jsonify(error="That username is already taken"), 400
 
