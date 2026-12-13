@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { api } from "./api.js";
+import { api } from "../api.js";
 
-export default function Auth({ onAuth }) {
+export default function SignIn({ onAuth }) {
   const [mode, setMode] = useState("login");
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");

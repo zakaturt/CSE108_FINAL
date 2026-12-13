@@ -34,6 +34,9 @@ export const api = {
   problem: (id) => request("GET", `/api/problems/${id}`),
   createProblem: (body) => request("POST", "/api/problems", body),
   deleteProblem: (id) => request("DELETE", `/api/problems/${id}`),
-  saveDraft: (id, html, css, js) =>
-    request("PUT", `/api/problems/${id}/draft`, { html, css, js }),
+  saveDraft: (id, html, css, js, py = "") =>
+    request("PUT", `/api/problems/${id}/draft`, { html, css, js, py }),
+  runPython: (id, code, mode) =>
+    request("POST", `/api/problems/${id}/python`, { code, mode }),
+  vote: (id, value) => request("POST", `/api/problems/${id}/vote`, { value }),
 };

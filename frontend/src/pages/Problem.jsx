@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api } from "./api.js";
+import { api } from "../api.js";
 
 function escapeClosing(tag, code) {
   return code.replace(new RegExp(`</${tag}`, "gi"), `<\\/${tag}`);
@@ -44,7 +44,7 @@ ${testScript}
 </html>`;
 }
 
-export default function ProblemPage({ problemId, user, onBack, onDeleted }) {
+export default function Problem({ problemId, user, onBack, onDeleted, onVoted }) {
   const [problem, setProblem] = useState(null);
   const [code, setCode] = useState("");
   const [ready, setReady] = useState(false);
@@ -52,6 +52,7 @@ export default function ProblemPage({ problemId, user, onBack, onDeleted }) {
   const [preview, setPreview] = useState("");
   const [runId, setRunId] = useState(0);
   const [results, setResults] = useState(null);
+  const [output, setOutput] = useState("");
   const [running, setRunning] = useState(false);
   const iframeRef = useRef(null);
 
@@ -63,8 +64,18 @@ export default function ProblemPage({ problemId, user, onBack, onDeleted }) {
         if (cancelled) return;
         setProblem(data);
         const focus = data.focus || "html";
-        const starters = { html: data.starterHtml, css: data.starterCss, js: data.starterJs };
-        setCode(data.draft ? data.draft[focus] || "" : starters[focus] || "");
+        const starters = {
+          html: data.starterHtml,
+          css: data.starterCss,
+          js: data.starterJs,
+          python: data.starterPy,
+        };
+        const draftCode = data.draft
+          ? focus === "python"
+            ? data.draft.py
+            : data.draft[focus]
+          : "";
+        setCode(draftCode || starters[focus] || "");
         setReady(true);
       })
       .catch((err) => {
@@ -85,6 +96,7 @@ export default function ProblemPage({ problemId, user, onBack, onDeleted }) {
           focus === "html" ? code : "",
           focus === "css" ? code : "",
           focus === "js" ? code : "",
+          focus === "python" ? code : "",
         )
         .catch(() => {});
     }, 700);
@@ -103,13 +115,13 @@ export default function ProblemPage({ problemId, user, onBack, onDeleted }) {
   }, []);
 
   useEffect(() => {
-    if (!running) return;
+    if (!running || problem?.focus === "python") return;
     const timer = setTimeout(() => {
       setRunning(false);
       setResults([{ label: "Run", passed: false, error: "Timed out. The code may be stuck in a loop." }]);
     }, 3000);
     return () => clearTimeout(timer);
-  }, [running]);
+  }, [running, problem]);
 
   function pageParts(withTests) {
     const focus = problem.focus || "html";
@@ -121,15 +133,54 @@ export default function ProblemPage({ problemId, user, onBack, onDeleted }) {
     };
   }
 
-  function handleRun() {
+  async function handleRun() {
+    if ((problem.focus || "html") === "python") {
+      setError("");
+      setResults(null);
+      setOutput("");
+      setPreview("");
+      setRunning(true);
+      try {
+        const data = await api.runPython(problem.id, code, "run");
+        const returned = data.results?.[0];
+        const lines = [];
+        if (data.stdout) lines.push(data.stdout.trimEnd());
+        if (returned?.error) lines.push(returned.error);
+        else if (returned && returned.actual !== undefined) lines.push(`Returned ${returned.actual}`);
+        setOutput(lines.join("\n") || "(no output)");
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setRunning(false);
+      }
+      return;
+    }
     setError("");
     setResults(null);
+    setOutput("");
     setRunning(false);
     setRunId((id) => id + 1);
     setPreview(pageDocument(pageParts(false)));
   }
 
-  function handleTest() {
+  async function handleTest() {
+    if ((problem.focus || "html") === "python") {
+      setError("");
+      setPreview("");
+      setOutput("");
+      setResults(null);
+      setRunning(true);
+      try {
+        const data = await api.runPython(problem.id, code, "test");
+        setResults(data.results || []);
+        if (data.stdout) setOutput(data.stdout.trimEnd());
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setRunning(false);
+      }
+      return;
+    }
     if (!problem.tests.length) {
       setResults([{ label: "Tests", passed: false, error: "This problem has no tests." }]);
       setRunning(false);
@@ -142,6 +193,17 @@ export default function ProblemPage({ problemId, user, onBack, onDeleted }) {
     setRunning(true);
     setRunId((id) => id + 1);
     setPreview(pageDocument(pageParts(true)));
+  }
+
+  async function handleVote(value) {
+    setError("");
+    try {
+      const update = await api.vote(problem.id, value);
+      setProblem((current) => ({ ...current, ...update }));
+      if (onVoted) onVoted(update);
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
   async function handleDelete() {
@@ -159,34 +221,55 @@ export default function ProblemPage({ problemId, user, onBack, onDeleted }) {
 
   const passed = results ? results.filter((result) => result.passed).length : 0;
   const focus = problem.focus || "html";
-  const focusName = focus === "css" ? "CSS" : focus === "js" ? "JavaScript" : "HTML";
-  const hidden =
-    focus === "html" ? "CSS and JavaScript" : focus === "css" ? "HTML and JavaScript" : "HTML and CSS";
+  const isPython = focus === "python";
+  const focusName = focus === "css" ? "CSS" : focus === "js" ? "JavaScript" : isPython ? "Python" : "HTML";
 
   return (
     <>
       <button className="btn secondary" type="button" onClick={onBack}>
         Back to problems
       </button>
-      <h2>{problem.title}</h2>
-      <p className="hint">Added by {problem.author}</p>
+      <div className="title-row">
+        <h2>{problem.title}</h2>
+        <span className={`difficulty ${problem.difficulty || "easy"}`}>
+          {problem.difficulty === "medium" ? "Medium" : problem.difficulty === "hard" ? "Hard" : "Easy"}
+        </span>
+      </div>
       <p className="description">{problem.description}</p>
-      <p className="hint">{hidden} are applied automatically when you run or test.</p>
+      {!problem.official && (
+        <p className="votes">
+          <button
+            type="button"
+            className={problem.myVote === 1 ? "vote up" : "vote"}
+            onClick={() => handleVote(1)}
+          >
+            👍
+          </button>
+          <span>{(problem.score || 0) > 0 ? `+${problem.score}` : problem.score || 0}</span>
+          <button
+            type="button"
+            className={problem.myVote === -1 ? "vote down" : "vote"}
+            onClick={() => handleVote(-1)}
+          >
+            👎
+          </button>
+        </p>
+      )}
       {error && <p className="error">{error}</p>}
       <label>
         {focusName}
         <textarea className="code" value={code} onChange={(e) => setCode(e.target.value)} />
       </label>
       <div className="actions row">
-        <button className="btn" type="button" onClick={handleRun}>
+        <button className="btn" type="button" onClick={handleRun} disabled={running}>
           Run
         </button>
-        <button className="btn" type="button" onClick={handleTest}>
+        <button className="btn" type="button" onClick={handleTest} disabled={running}>
           Test
         </button>
         {problem.authorId === user.id && (
           <button className="btn danger" type="button" onClick={handleDelete}>
-            Delete problem
+            Remove
           </button>
         )}
       </div>
@@ -211,6 +294,7 @@ export default function ProblemPage({ problemId, user, onBack, onDeleted }) {
           </ul>
         </div>
       )}
+      {output && <pre className="run-output">{output}</pre>}
       {preview && (
         <>
           <h3>Preview</h3>

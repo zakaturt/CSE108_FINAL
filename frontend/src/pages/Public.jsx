@@ -1,56 +1,11 @@
 import { useEffect, useState } from "react";
-import { api } from "./api.js";
-import ProblemPage from "./ProblemPage.jsx";
+import { api } from "../api.js";
+import ProblemList from "../components/ProblemList.jsx";
+import Problem from "./Problem.jsx";
 
-const emptyTest = { selector: "", expected: "" };
+const emptyTest = { selector: "", expected: "", args: "" };
 
-function focusLabel(focus) {
-  if (focus === "css") return "CSS";
-  if (focus === "js") return "JavaScript";
-  return "HTML";
-}
-
-function ProblemList({ problems, user, onOpen, onDelete, empty }) {
-  if (problems.length === 0) return <p className="hint">{empty}</p>;
-  return (
-    <table>
-      <thead>
-        <tr>
-          <th>Title</th>
-          <th>Edit</th>
-          <th>Author</th>
-          <th>Tests</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        {problems.map((problem) => (
-          <tr key={problem.id} className="clickable" onClick={() => onOpen(problem.id)}>
-            <td>{problem.title}</td>
-            <td>{focusLabel(problem.focus)}</td>
-            <td>{problem.author}</td>
-            <td>{problem.testCount}</td>
-            <td>
-              {problem.authorId === user.id && (
-                <button
-                  className="btn danger small"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDelete(problem.id);
-                  }}
-                >
-                  Delete
-                </button>
-              )}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-export default function Home({ user }) {
+export default function Public({ user }) {
   const [problems, setProblems] = useState([]);
   const [openId, setOpenId] = useState(null);
   const [title, setTitle] = useState("");
@@ -58,7 +13,10 @@ export default function Home({ user }) {
   const [starterHtml, setStarterHtml] = useState("");
   const [starterCss, setStarterCss] = useState("");
   const [starterJs, setStarterJs] = useState("");
+  const [starterPy, setStarterPy] = useState("");
   const [focus, setFocus] = useState("html");
+  const [functionName, setFunctionName] = useState("");
+  const [difficulty, setDifficulty] = useState("easy");
   const [adding, setAdding] = useState(false);
   const [tests, setTests] = useState([{ ...emptyTest }]);
   const [error, setError] = useState("");
@@ -71,18 +29,37 @@ export default function Home({ user }) {
     e.preventDefault();
     setError("");
     try {
-      if (!tests.some((test) => test.selector.trim())) {
+      let problemTests = tests;
+      if (focus === "python") {
+        if (!functionName.trim()) {
+          setError("Name the function");
+          return;
+        }
+        try {
+          problemTests = tests.map((test) => {
+            const args = JSON.parse(test.args);
+            if (!Array.isArray(args) || test.expected.trim() === "") throw new Error("bad test");
+            return { args, expected: JSON.parse(test.expected) };
+          });
+        } catch {
+          setError("Each test needs a JSON list of arguments and a JSON expected value");
+          return;
+        }
+      } else if (!tests.some((test) => test.selector.trim())) {
         setError("Add at least one test");
         return;
       }
       const created = await api.createProblem({
         title,
         description,
-        starterHtml,
-        starterCss,
-        starterJs,
+        starterHtml: focus === "python" ? "" : starterHtml,
+        starterCss: focus === "python" ? "" : starterCss,
+        starterJs: focus === "python" ? "" : starterJs,
+        starterPy,
+        functionName,
         focus,
-        tests,
+        difficulty,
+        tests: problemTests,
       });
       setProblems((rows) => [created, ...rows]);
       setTitle("");
@@ -90,9 +67,22 @@ export default function Home({ user }) {
       setStarterHtml("");
       setStarterCss("");
       setStarterJs("");
+      setStarterPy("");
       setFocus("html");
+      setFunctionName("");
+      setDifficulty("easy");
       setTests([{ ...emptyTest }]);
       setAdding(false);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleVote(id, value) {
+    setError("");
+    try {
+      const update = await api.vote(id, value);
+      setProblems((rows) => rows.map((row) => (row.id === id ? { ...row, ...update } : row)));
     } catch (err) {
       setError(err.message);
     }
@@ -114,7 +104,7 @@ export default function Home({ user }) {
 
   if (openId) {
     return (
-      <ProblemPage
+      <Problem
         problemId={openId}
         user={user}
         onBack={() => setOpenId(null)}
@@ -122,42 +112,47 @@ export default function Home({ user }) {
           setProblems((rows) => rows.filter((row) => row.id !== id));
           setOpenId(null);
         }}
+        onVoted={(update) =>
+          setProblems((rows) => rows.map((row) => (row.id === update.id ? { ...row, ...update } : row)))
+        }
       />
     );
   }
 
+  const shown = problems.filter((problem) => !problem.official);
+  const popular = shown.filter((problem) => problem.popular);
+  const rest = shown.filter((problem) => !problem.popular);
+
   return (
     <>
       <div className="page-head">
-        <h2>Problems</h2>
+        <h2>Public</h2>
         <button className="btn" type="button" onClick={() => { setError(""); setAdding(true); }}>
           Add a problem
         </button>
       </div>
-      <p className="hint">
-        Open a problem and edit the one language it asks for. The other parts are applied when you run it.
-        Problems you add are saved for everyone who signs in.
-      </p>
       {!adding && error && <p className="error">{error}</p>}
       <div className="problem-columns">
         <section className="problem-group">
-          <h3>Official</h3>
+          <h3>Popular</h3>
           <ProblemList
-            problems={problems.filter((problem) => problem.official)}
+            problems={popular}
             user={user}
             onOpen={setOpenId}
             onDelete={handleDelete}
-            empty="No official problems yet."
+            onVote={handleVote}
+            empty="No popular problems yet."
           />
         </section>
         <section className="problem-group">
-          <h3>Uploaded by users</h3>
+          <h3>All public</h3>
           <ProblemList
-            problems={problems.filter((problem) => !problem.official)}
+            problems={rest}
             user={user}
             onOpen={setOpenId}
             onDelete={handleDelete}
-            empty="No uploaded problems yet."
+            onVote={handleVote}
+            empty={shown.length === 0 ? "No public problems yet." : "No other public problems yet."}
           />
         </section>
       </div>
@@ -176,28 +171,49 @@ export default function Home({ user }) {
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} />
         </label>
         <label>
+          Difficulty
+          <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
+            <option value="easy">Easy</option>
+            <option value="medium">Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+        </label>
+        <label>
           Student edits
           <select value={focus} onChange={(e) => setFocus(e.target.value)}>
             <option value="html">HTML</option>
             <option value="css">CSS</option>
             <option value="js">JavaScript</option>
+            <option value="python">Python function</option>
           </select>
         </label>
-        <p className="hint">
-          The language the student edits is shown on the problem. The other two are saved and applied automatically.
-        </p>
-        <label>
-          HTML {focus === "html" ? "(student edits this)" : "(applied automatically)"}
-          <textarea className="code" value={starterHtml} onChange={(e) => setStarterHtml(e.target.value)} />
-        </label>
-        <label>
-          CSS {focus === "css" ? "(student edits this)" : "(applied automatically)"}
-          <textarea className="code" value={starterCss} onChange={(e) => setStarterCss(e.target.value)} />
-        </label>
-        <label>
-          JavaScript {focus === "js" ? "(student edits this)" : "(applied automatically)"}
-          <textarea className="code" value={starterJs} onChange={(e) => setStarterJs(e.target.value)} />
-        </label>
+        {focus === "python" ? (
+          <>
+            <label>
+              Function name
+              <input value={functionName} onChange={(e) => setFunctionName(e.target.value)} placeholder="total" />
+            </label>
+            <label>
+              Python
+              <textarea className="code" value={starterPy} onChange={(e) => setStarterPy(e.target.value)} />
+            </label>
+          </>
+        ) : (
+          <>
+            <label>
+              HTML
+              <textarea className="code" value={starterHtml} onChange={(e) => setStarterHtml(e.target.value)} />
+            </label>
+            <label>
+              CSS
+              <textarea className="code" value={starterCss} onChange={(e) => setStarterCss(e.target.value)} />
+            </label>
+            <label>
+              JavaScript
+              <textarea className="code" value={starterJs} onChange={(e) => setStarterJs(e.target.value)} />
+            </label>
+          </>
+        )}
         <div className="tests">
           <div className="tests-head">
             <strong>Tests</strong>
@@ -209,21 +225,29 @@ export default function Home({ user }) {
               Add a test
             </button>
           </div>
-          <p className="hint">
-            At least one test is required. A test reads the text of one CSS selector and compares it to the expected text.
-          </p>
           {tests.map((test, index) => (
             <div className="test-row" key={index}>
+              {focus === "python" ? (
+                <label>
+                  Arguments
+                  <input
+                    value={test.args}
+                    onChange={(e) => updateTest(index, "args", e.target.value)}
+                    placeholder="[[2, 5, 3]]"
+                  />
+                </label>
+              ) : (
+                <label>
+                  CSS selector
+                  <input
+                    value={test.selector}
+                    onChange={(e) => updateTest(index, "selector", e.target.value)}
+                    placeholder="selector"
+                  />
+                </label>
+              )}
               <label>
-                CSS selector
-                <input
-                  value={test.selector}
-                  onChange={(e) => updateTest(index, "selector", e.target.value)}
-                  placeholder="selector"
-                />
-              </label>
-              <label>
-                Expected text
+                {focus === "python" ? "Expected return" : "Expected text"}
                 <input
                   value={test.expected}
                   onChange={(e) => updateTest(index, "expected", e.target.value)}

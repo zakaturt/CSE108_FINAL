@@ -1,0 +1,60 @@
+import { useEffect, useState } from "react";
+import { api } from "../api.js";
+import ProblemList from "../components/ProblemList.jsx";
+import Problem from "./Problem.jsx";
+
+export default function Official({ user }) {
+  const [problems, setProblems] = useState([]);
+  const [openId, setOpenId] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    api.problems().then(setProblems).catch((err) => setError(err.message));
+  }, []);
+
+  async function handleDelete(id) {
+    setError("");
+    try {
+      await api.deleteProblem(id);
+      setProblems((rows) => rows.filter((row) => row.id !== id));
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  if (openId) {
+    return (
+      <Problem
+        problemId={openId}
+        user={user}
+        onBack={() => setOpenId(null)}
+        onDeleted={(id) => {
+          setProblems((rows) => rows.filter((row) => row.id !== id));
+          setOpenId(null);
+        }}
+      />
+    );
+  }
+
+  const shown = problems.filter((problem) => problem.official);
+
+  return (
+    <>
+      <div className="page-head">
+        <h2>Official</h2>
+      </div>
+      {error && <p className="error">{error}</p>}
+      <div className="problem-columns">
+        <section className="problem-group">
+          <ProblemList
+            problems={shown}
+            user={user}
+            onOpen={setOpenId}
+            onDelete={handleDelete}
+            empty="No official problems yet."
+          />
+        </section>
+      </div>
+    </>
+  );
+}

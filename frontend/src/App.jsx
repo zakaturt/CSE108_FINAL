@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { api } from "./api.js";
-import Auth from "./Auth.jsx";
-import Header from "./Header.jsx";
-import Home from "./Home.jsx";
+import Header from "./components/Header.jsx";
+import SignIn from "./pages/SignIn.jsx";
+import Official from "./pages/Official.jsx";
+import Public from "./pages/Public.jsx";
 
 export default function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [section, setSection] = useState("official");
 
   useEffect(() => {
     api.me().then(setUser).catch(() => setUser(null)).finally(() => setLoading(false));
@@ -18,13 +20,13 @@ export default function App() {
   }
 
   if (loading) return null;
-  if (!user) return <Auth onAuth={setUser} />;
+  if (!user) return <SignIn onAuth={setUser} />;
 
   return (
     <>
-      <Header user={user} onLogout={handleLogout} />
+      <Header user={user} section={section} onSection={setSection} onLogout={handleLogout} />
       <main className="page">
-        <Home user={user} />
+        {section === "official" ? <Official user={user} /> : <Public user={user} />}
       </main>
     </>
   );

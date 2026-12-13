@@ -1,83 +1,89 @@
-# Chess Site
+# CSE 108 LEET
 
-CSE 108 is a web development class. Chess Site is a LeetCode-style practice site for that class: you sign up, open a list of problems, solve them in the browser, and add problems of your own.
+A practice site for CSE 108. Sign in, pick a problem, and fix the part it asks for.
 
-A problem focuses on one language: HTML, CSS, or JavaScript. The other two are saved with the problem and applied automatically when you press Run or Test. They are not shown in the editor, and the server does not execute them. The browser still draws the page, using the hidden parts plus what you typed. “Say hello” is an HTML problem: add an `h1` that says Hello. Its CSS and JavaScript are applied for you. Anyone who is signed in can add more problems from the Add a problem button. Those show up under Uploaded by users and stay in the database for everyone on that site. Problems under Official come from the `backend/official/` folder in this repository.
+There are two pages:
 
-## What you can do
+- **Official** holds problems from folders in `backend/official/`.
+- **Public** holds problems people add with **Add a problem**. Thumbs up is +1 and thumbs down is −1. A problem moves to **Popular** when that total is at least 20% of registered users.
 
-* Create an account and sign in. Passwords are hashed with PBKDF2 and a random salt. The plain password is never stored.
-* After login, see every problem that has been added.
-* Open a problem and edit only its language, then press Run to preview the page. The other two languages are applied automatically.
-* Press Test to check the page against the tests the problem author wrote. A test reads the text of one CSS selector and compares it to the expected text.
-* Add a problem with a title, a description, a mostly finished starting page, and tests for the part the student must add. Your edits on a problem are saved as a draft for your account.
+A problem is either a web page or a Python function.
 
-Run and Test happen in the browser, in a sandboxed frame. The server does not execute the code. That is enough to practice and see pass or fail. It is not a locked-down grader: the tests are visible, and code that never finishes can only be stopped with a short timeout. A real LeetCode-style judge, which runs hidden tests on a server inside an isolated container, is a much larger project.
+- A page problem asks for HTML, CSS, or JavaScript. You edit only that one. The other two are saved with the problem and applied when you press Run or Test. The browser draws the page. The server does not run HTML, CSS, or JavaScript.
+- A Python problem is a function that is already written and wrong. Test runs it on the server and checks the return value.
+
+**Say hello** is the sample page problem: add an `h1` that says Hello. **Fix the total** is the sample Python problem: `total(prices)` should add the list.
+
+Passwords are stored as a PBKDF2 hash with a random salt. The plain password is not saved.
 
 ## Run it
 
-From this folder, in Terminal:
+From this folder:
 
 ```
 chmod +x run.sh
 ./run.sh
 ```
 
-Then open http://localhost:5050 and create an account. Port 5000 is often taken by macOS AirPlay, so this uses 5050.
+Open http://localhost:5050 and create an account. The site uses port 5050 because macOS AirPlay often uses 5000.
 
-The first run installs Python and Node packages and builds the front end. Later runs keep the database.
-
-For a second terminal with hot reload, after the first `./run.sh` has created `backend/.venv`:
-
-```
-FLASK_DEBUG=1 backend/.venv/bin/python backend/app.py
-```
-
-```
-cd frontend && npm run dev
-```
-
-The Vite server is http://localhost:5173 and forwards `/api` to Flask.
+The first run installs packages and builds the pages. Later runs keep the database.
 
 ## Add an official problem
 
-Official problems are folders in this repository. Adding one on the website does not make it official. Copy the sample, edit the copy, and push the folder to GitHub.
+Adding a problem on the website does not make it official. Official problems are folders. Copy a sample, edit the copy, restart the server, then commit and push.
 
-1. From this folder, copy the sample:
+The folder name is lowercase words with hyphens, like `color-the-heading`. The title students see goes in `problem.json`.
+
+### Page problem
 
 ```
 cp -R backend/official/say-hello backend/official/color-the-heading
 ```
 
-The new folder name must be lowercase words separated by hyphens, like `color-the-heading`. That name is only the folder. The title students see goes in `problem.json`.
-
-2. Edit the four files in the new folder:
-
 | File | What to put in it |
 |------|-------------------|
-| `problem.json` | Title, description, which language the student edits, and at least one test |
-| `index.html` | The starting HTML |
-| `styles.css` | The starting CSS |
-| `script.js` | The starting JavaScript |
+| `problem.json` | Title, description, difficulty, which language the student edits, and at least one test |
+| `index.html` | Starting HTML |
+| `styles.css` | Starting CSS |
+| `script.js` | Starting JavaScript |
 
-`focus` in `problem.json` is `html`, `css`, or `js`. That is the only file the student edits. Finish the other two so the page already works except for the missing piece. A test looks at one CSS selector and compares its text to `expected`.
-
-`problem.json` for an HTML problem looks like this:
+`focus` is `html`, `css`, or `js`. That is the only file the student edits. A test checks the text of one CSS selector.
 
 ```json
 {
   "title": "Color the heading",
-  "description": "The page already has an h1. In the HTML box, set its text to Welcome.",
+  "description": "The page already has an h1. Set its text to Welcome.",
   "focus": "html",
+  "difficulty": "easy",
   "tests": [
     { "selector": "h1", "expected": "Welcome" }
   ]
 }
 ```
 
-3. Restart the server (`./run.sh`, or stop it with Control-C and start it again). The problem shows under Official. Its author is Examples.
+### Python problem
 
-4. Commit the new folder and push it to `main` so everyone else gets it:
+Copy `backend/official/fix-the-total` instead. Put the broken function in `function.py`. You do not need HTML, CSS, or JavaScript files.
+
+`focus` is `python`. `function` is the function name. `args` is the list of values passed in, so `total([2, 5, 3])` is `"args": [[2, 5, 3]]`. `expected` is the return value.
+
+```json
+{
+  "title": "Fix the total",
+  "description": "total(prices) should add every number in the list. The function is wrong. Fix it.",
+  "focus": "python",
+  "difficulty": "medium",
+  "function": "total",
+  "tests": [
+    { "args": [[2, 5, 3]], "expected": 10 }
+  ]
+}
+```
+
+`difficulty` is `easy`, `medium`, or `hard`. Leave it out and the problem is easy.
+
+Restart the server (`./run.sh`, or Control-C and start it again). The new folder shows on Official.
 
 ```
 git add backend/official/color-the-heading
@@ -85,27 +91,29 @@ git commit -m "Add color the heading"
 git push
 ```
 
-To change a problem, edit its folder and restart. To remove it, delete the folder, restart, and push that deletion. Problems added with the button on the site stay in the database and are not saved in `backend/official/`.
+To change a problem, edit its folder and restart. To remove it, delete the folder, restart, and push that deletion. Problems added with the button stay in the database. They are not saved in `backend/official/`.
 
 ## Where to change things
 
 | File | What it is |
 |------|------------|
-| `backend/app.py` | Users, problems, tests, drafts, and every `/api` route |
+| `backend/app.py` | Accounts, problems, votes, and the `/api` routes |
 | `backend/official/` | One folder per official problem |
-| `frontend/src/Auth.jsx` | Sign in and create account |
-| `frontend/src/Home.jsx` | The problem list and the form for adding a problem |
-| `frontend/src/ProblemPage.jsx` | One problem, the editors, Run, and Test |
-| `frontend/src/api.js` | One function per API route |
-| `frontend/src/Header.jsx` | The name in the top bar |
+| `frontend/src/pages/SignIn.jsx` | Sign in and create account |
+| `frontend/src/pages/Official.jsx` | Official problems |
+| `frontend/src/pages/Public.jsx` | Public problems and Add a problem |
+| `frontend/src/pages/Problem.jsx` | One open problem, with Run and Test |
+| `frontend/src/components/Header.jsx` | Official, Public, your name, and Sign out |
+| `frontend/src/components/ProblemList.jsx` | The problem table |
+| `frontend/src/api.js` | The calls to the server |
 
 ## Put it online
 
-Localhost does not count as hosted. One straightforward host is [Render](https://render.com):
+Localhost does not count as hosted. [Render](https://render.com) is one way to put it online:
 
-1. Push this folder to a Git repository and connect it as a Web Service.
+1. Push this folder to GitHub and connect it as a Web Service.
 2. Build command: `pip install -r backend/requirements.txt && cd frontend && npm install && npm run build`
 3. Start command: `python backend/app.py`
-4. Set environment variables `SECRET_KEY` (a long random string) and, if you add Postgres, `DATABASE_URL`.
+4. Set `SECRET_KEY` to a long random string.
 
-The server reads `PORT` from the environment, which Render sets for you. On Render’s free plan the SQLite file can disappear when the service restarts, so accounts and problems may need to be created again.
+Render sets `PORT` for you. On the free plan the database file can disappear when the service restarts, so accounts and public problems may need to be created again. Official problems come back from the folders.
