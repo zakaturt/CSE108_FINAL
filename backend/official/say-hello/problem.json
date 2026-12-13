@@ -1,0 +1,8 @@
+{
+  "title": "Say hello",
+  "description": "This problem is HTML only. The CSS and JavaScript are applied automatically when you run or test. In the HTML box, add an h1 that says Hello where the comment is.",
+  "focus": "html",
+  "tests": [
+    { "selector": "h1", "expected": "Hello" }
+  ]
+}

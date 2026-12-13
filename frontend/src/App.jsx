@@ -24,7 +24,7 @@ export default function App() {
     <>
       <Header user={user} onLogout={handleLogout} />
       <main className="page">
-        <Home />
+        <Home user={user} />
       </main>
     </>
   );

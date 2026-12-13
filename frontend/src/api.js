@@ -30,7 +30,10 @@ export const api = {
   login: (username, password) => request("POST", "/api/login", { username, password }),
   logout: () => request("POST", "/api/logout"),
   me: () => request("GET", "/api/me"),
-  entries: () => request("GET", "/api/entries"),
-  createEntry: (title, body) => request("POST", "/api/entries", { title, body }),
-  deleteEntry: (id) => request("DELETE", `/api/entries/${id}`),
+  problems: () => request("GET", "/api/problems"),
+  problem: (id) => request("GET", `/api/problems/${id}`),
+  createProblem: (body) => request("POST", "/api/problems", body),
+  deleteProblem: (id) => request("DELETE", `/api/problems/${id}`),
+  saveDraft: (id, html, css, js) =>
+    request("PUT", `/api/problems/${id}/draft`, { html, css, js }),
 };

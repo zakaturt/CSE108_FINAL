@@ -7,16 +7,27 @@ export default function Auth({ onAuth }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  function switchMode(next) {
+    setMode(next);
+    setError("");
+    if (next === "signup") setNotice("");
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
     try {
-      const user =
-        mode === "signup"
-          ? await api.signup(displayName, username, password)
-          : await api.login(username, password);
-      onAuth(user);
+      if (mode === "signup") {
+        await api.signup(displayName, username, password);
+        setDisplayName("");
+        setPassword("");
+        setNotice("Account created");
+        setMode("login");
+        return;
+      }
+      onAuth(await api.login(username, password));
     } catch (err) {
       setError(err.message);
     }
@@ -25,19 +36,19 @@ export default function Auth({ onAuth }) {
   return (
     <div className="login-wrap">
       <form className="login" onSubmit={handleSubmit}>
-        <h1>Chess Site</h1>
+        <h1>CSE 108 LEET</h1>
         <div className="tabs">
           <button
             type="button"
             className={mode === "login" ? "active" : ""}
-            onClick={() => setMode("login")}
+            onClick={() => switchMode("login")}
           >
             Sign in
           </button>
           <button
             type="button"
             className={mode === "signup" ? "active" : ""}
-            onClick={() => setMode("signup")}
+            onClick={() => switchMode("signup")}
           >
             Create account
           </button>
@@ -68,6 +79,7 @@ export default function Auth({ onAuth }) {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
+        {notice && <p className="notice">{notice}</p>}
         {error && <p className="error">{error}</p>}
         <button className="btn" type="submit">
           {mode === "signup" ? "Create account" : "Sign in"}

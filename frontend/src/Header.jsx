@@ -2,7 +2,7 @@ export default function Header({ user, onLogout }) {
   return (
     <header className="header">
       <div>
-        <strong>Chess Site</strong>
+        <strong>CSE 108 LEET</strong>
         <span className="welcome">{user.displayName}</span>
       </div>
       <button className="btn secondary" onClick={onLogout}>
