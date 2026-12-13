@@ -18,16 +18,14 @@ Passwords are stored as a PBKDF2 hash with a random salt. The plain password is 
 
 ## Run it
 
-From this folder:
+Install [Python 3](https://www.python.org/downloads/) and [Node.js](https://nodejs.org/) once. Then start the site from this folder:
 
-```
-chmod +x run.sh
-./run.sh
-```
+- **Mac:** double-click `run.command`. If that opens as text, run `chmod +x run.command run.sh` once in Terminal, then double-click it again. Or run `./run.sh`.
+- **Windows:** double-click `run.bat`.
 
 Open http://localhost:5050 and create an account. The site uses port 5050 because macOS AirPlay often uses 5000.
 
-The first run installs packages and builds the pages. Later runs keep the database.
+The first run installs packages and builds the pages. Later runs keep the database. Accounts stay on that computer. They are not part of the Git push.
 
 ## Add an official problem
 
