@@ -2,6 +2,8 @@
 
 A practice site for CSE 108. Sign in, pick a problem, and fix the part it asks for.
 
+The live site is [https://zakaturt.pythonanywhere.com](https://zakaturt.pythonanywhere.com).
+
 There are two pages:
 
 - **Official** holds problems from folders in `backend/official/`.
@@ -105,13 +107,8 @@ To change a problem, edit its folder and restart. To remove it, delete the folde
 | `frontend/src/components/ProblemList.jsx` | The problem table |
 | `frontend/src/api.js` | The calls to the server |
 
-## Put it online
+## Live site
 
-Localhost does not count as hosted. [Render](https://render.com) is one way to put it online:
+[https://zakaturt.pythonanywhere.com](https://zakaturt.pythonanywhere.com)
 
-1. Push this folder to GitHub and connect it as a Web Service.
-2. Build command: `pip install -r backend/requirements.txt && cd frontend && npm install && npm run build`
-3. Start command: `python backend/app.py`
-4. Set `SECRET_KEY` to a long random string.
-
-Render sets `PORT` for you. On the free plan the database file can disappear when the service restarts, so accounts and public problems may need to be created again. Official problems come back from the folders.
+Accounts on that site are separate from the ones on your computer. Pushing to GitHub does not update the live site. On PythonAnywhere, open a Bash console and run `cd ~/CSE108_FINAL` and `git pull`, then press **Reload** on the Web tab. If the React pages changed, build `frontend/dist` again, upload it, unzip it, and reload.
