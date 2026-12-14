@@ -1,4 +1,4 @@
 #!/bin/bash
-cd "$(dirname "$0")"
-chmod +x run.sh
+# Double-click this file on macOS to start Co'de'Bugging.
+cd "$(dirname "$0")" || exit 1
 exec ./run.sh

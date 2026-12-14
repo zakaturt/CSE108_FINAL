@@ -1,42 +1,80 @@
-function unreachableMessage() {
+/**
+ * Small fetch wrapper for the API.
+ *
+ * Flask serves the build, so calls are same-origin. The login cookie goes
+ * along by itself.
+ */
+export const API_URL = import.meta.env.VITE_API_URL || "";
+
+function offlineMessage() {
   if (window.location.protocol === "file:") {
-    return "This page was opened from disk. Run ./run.sh, then open http://localhost:5050.";
+    return "This page was opened from disk. Run the server, then open http://localhost:5000.";
   }
-  return "Cannot reach the server. Run ./run.sh, then retry.";
+  return "Cannot reach the server. Check your connection and retry.";
 }
 
-async function request(method, url, body) {
+async function request(method, path, body) {
   let res;
   try {
-    res = await fetch(url, {
+    res = await fetch(API_URL + path, {
       method,
-      headers: body ? { "Content-Type": "application/json" } : {},
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       credentials: "same-origin",
-      body: body ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new Error(unreachableMessage());
+    throw new Error(offlineMessage());
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+    const error = new Error(data.error || `Request failed (${res.status})`);
+    error.status = res.status;
+    throw error;
   }
   return data;
 }
 
+const post = (path, body) => request("POST", path, body ?? {});
+const get = (path) => request("GET", path);
+
 export const api = {
-  signup: (displayName, username, password) =>
-    request("POST", "/api/signup", { displayName, username, password }),
-  login: (username, password) => request("POST", "/api/login", { username, password }),
-  logout: () => request("POST", "/api/logout"),
-  me: () => request("GET", "/api/me"),
-  problems: () => request("GET", "/api/problems"),
-  problem: (id) => request("GET", `/api/problems/${id}`),
-  createProblem: (body) => request("POST", "/api/problems", body),
-  deleteProblem: (id) => request("DELETE", `/api/problems/${id}`),
-  saveDraft: (id, html, css, js, py = "") =>
-    request("PUT", `/api/problems/${id}/draft`, { html, css, js, py }),
-  runPython: (id, code, mode) =>
-    request("POST", `/api/problems/${id}/python`, { code, mode }),
-  vote: (id, value) => request("POST", `/api/problems/${id}/vote`, { value }),
+  health: () => get("/api/health"),
+
+  me: () => get("/api/auth/me"),
+  login: (username, password) => post("/api/auth/login", { username, password }),
+  register: (username, password) => post("/api/auth/register", { username, password }),
+  logout: () => post("/api/auth/logout"),
+
+  challenges: () => get("/api/challenges"),
+  myChallenges: () => get("/api/challenges/mine"),
+  pendingChallenges: () => get("/api/challenges/pending"),
+  adminChallenges: () => get("/api/challenges/all"),
+  createChallenge: (body) => post("/api/challenges", body),
+  reviewChallenge: (id, status) => post(`/api/challenges/${id}/review`, { status }),
+
+  user: (username) => get(`/api/users/${encodeURIComponent(username)}`),
+  leaderboard: () => get("/api/leaderboard"),
+
+  rooms: () => get("/api/rooms"),
+  createRoom: (rounds, roundSeconds, mode = "coop", stake = 10) =>
+    post("/api/rooms", { rounds, round_seconds: roundSeconds, mode, stake }),
+  pickStake: (code, stake) => post(`/api/rooms/${code}/stake`, { stake }),
+  room: (code) => get(`/api/rooms/${encodeURIComponent(code)}`),
+  joinRoom: (code) => post(`/api/rooms/${encodeURIComponent(code)}/join`),
+  startRoom: (code) => post(`/api/rooms/${encodeURIComponent(code)}/start`),
+  setCode: (code, text, cursor) =>
+    post(`/api/rooms/${encodeURIComponent(code)}/code`, { code: text, cursor }),
+  typing: (code, cursor) =>
+    post(`/api/rooms/${encodeURIComponent(code)}/typing`, { cursor }),
+  progress: (code, passed, total) =>
+    post(`/api/rooms/${encodeURIComponent(code)}/progress`, { passed, total }),
+  submit: (code, passed, total) =>
+    post(`/api/rooms/${encodeURIComponent(code)}/submit`, { passed, total }),
+  chat: (code, message) =>
+    post(`/api/rooms/${encodeURIComponent(code)}/chat`, { message }),
+  forceEnd: (code) => post(`/api/rooms/${encodeURIComponent(code)}/force_end`),
+  ready: (code, force = false) =>
+    post(`/api/rooms/${encodeURIComponent(code)}/ready`, { force }),
+  rematch: (code, force = false) =>
+    post(`/api/rooms/${encodeURIComponent(code)}/rematch`, { force }),
 };

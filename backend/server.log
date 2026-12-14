@@ -1,0 +1,54 @@
+S:\Prog\CSEE108\CSE108_FINAL-main\backend\app.py:168: DeprecationWarning: Passing a session object directly is deprecated and will be removed in version 3.0. Please pass the SQLAlchemy db object instead. Note: the parameter will be renamed from 'session' to 'db' in version 3.0. Example: ModelView(User, db) instead of ModelView(User, db.session)
+  admin.add_view(UserView(User, db.session, name="Users", endpoint="users"))
+S:\Prog\CSEE108\CSE108_FINAL-main\backend\app.py:170: DeprecationWarning: Passing a session object directly is deprecated and will be removed in version 3.0. Please pass the SQLAlchemy db object instead. Note: the parameter will be renamed from 'session' to 'db' in version 3.0. Example: ModelView(User, db) instead of ModelView(User, db.session)
+  ChallengeView(BugChallenge, db.session, name="Bug challenges", endpoint="challenges")
+S:\Prog\CSEE108\CSE108_FINAL-main\backend\app.py:172: DeprecationWarning: Passing a session object directly is deprecated and will be removed in version 3.0. Please pass the SQLAlchemy db object instead. Note: the parameter will be renamed from 'session' to 'db' in version 3.0. Example: ModelView(User, db) instead of ModelView(User, db.session)
+  admin.add_view(MatchView(Match, db.session, name="Matches", endpoint="matches"))
+S:\Prog\CSEE108\CSE108_FINAL-main\backend\app.py:174: DeprecationWarning: Passing a session object directly is deprecated and will be removed in version 3.0. Please pass the SQLAlchemy db object instead. Note: the parameter will be renamed from 'session' to 'db' in version 3.0. Example: ModelView(User, db) instead of ModelView(User, db.session)
+  ParticipantView(MatchParticipant, db.session, name="Match results", endpoint="results")
+S:\Prog\CSEE108\CSE108_FINAL-main\backend\app.py:176: DeprecationWarning: Passing a session object directly is deprecated and will be removed in version 3.0. Please pass the SQLAlchemy db object instead. Note: the parameter will be renamed from 'session' to 'db' in version 3.0. Example: ModelView(User, db) instead of ModelView(User, db.session)
+  admin.add_view(RoomView(ActiveRoom, db.session, name="Live rooms", endpoint="rooms"))
+ * Serving Flask app 'app'
+ * Debug mode: off
+WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://10.0.0.110:5000
+Press CTRL+C to quit
+127.0.0.1 - - [13/Dec/2026 23:23:22] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:23] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:25] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:26] "GET /api/health HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:26] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:26] "POST /api/auth/register HTTP/1.1" 201 -
+127.0.0.1 - - [13/Dec/2026 23:23:26] "POST /api/auth/register HTTP/1.1" 201 -
+127.0.0.1 - - [13/Dec/2026 23:23:26] "POST /api/rooms HTTP/1.1" 201 -
+127.0.0.1 - - [13/Dec/2026 23:23:26] "POST /api/rooms/CU4YL8/join HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:26] "POST /api/rooms/CU4YL8/chat HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:26] "POST /api/rooms/CU4YL8/chat HTTP/1.1" 429 -
+127.0.0.1 - - [13/Dec/2026 23:23:26] "POST /api/rooms/CU4YL8/chat HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:28] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:28] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:28] "GET /api/rooms/46Y929 HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:29] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:31] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:32] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:34] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:35] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:37] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:38] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:40] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:41] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:43] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:44] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:46] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:47] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:49] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:23:50] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:24:28] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:24:28] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:24:28] "GET /api/rooms/46Y929 HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:25:28] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:25:28] "GET /api/rooms/46Y929 HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:26:28] "GET /api/rooms/46Y929 HTTP/1.1" 200 -
+127.0.0.1 - - [13/Dec/2026 23:26:28] "GET /api/rooms/UZ6F2Y HTTP/1.1" 200 -
