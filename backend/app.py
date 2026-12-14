@@ -8,6 +8,7 @@ import json
 import os
 import re
 import secrets
+from datetime import datetime, timezone
 from functools import wraps
 
 from dotenv import load_dotenv
@@ -136,6 +137,17 @@ class Vote(db.Model):
     __table_args__ = (db.UniqueConstraint("user_id", "problem_id"),)
 
 
+class Solved(db.Model):
+    """A problem a user has passed every test on."""
+
+    __tablename__ = "solved"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    problem_id = db.Column(db.Integer, db.ForeignKey("problems.id"), nullable=False)
+    solved_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+    __table_args__ = (db.UniqueConstraint("user_id", "problem_id"),)
+
+
 # ---------- Helpers ----------
 def current_user():
     uid = session.get("user_id")
@@ -155,6 +167,12 @@ def login_required(fn):
 
 def hash_password(password):
     return generate_password_hash(password, method="pbkdf2:sha256")
+
+
+def record_solved(user_id, problem_id):
+    if not Solved.query.filter_by(user_id=user_id, problem_id=problem_id).first():
+        db.session.add(Solved(user_id=user_id, problem_id=problem_id))
+        db.session.commit()
 
 
 # ---------- Auth ----------
@@ -318,10 +336,12 @@ def clean_tests(raw):
 def list_problems(user):
     rows = Problem.query.order_by(Problem.id.desc()).all()
     votes = vote_fields_for(rows, user)
+    solved_ids = {s.problem_id for s in Solved.query.filter_by(user_id=user.id).all()}
     cards = []
     for row in rows:
         card = row.public()
         card.update(votes[row.id])
+        card["solved"] = row.id in solved_ids
         cards.append(card)
     return jsonify(cards)
 
@@ -405,6 +425,7 @@ def get_problem(user, problem_id):
     draft = Draft.query.filter_by(user_id=user.id, problem_id=problem.id).first()
     data = problem.public(include_code=True)
     data.update(vote_fields(problem, user))
+    data["solved"] = Solved.query.filter_by(user_id=user.id, problem_id=problem.id).first() is not None
     data["draft"] = (
         {"html": draft.html, "css": draft.css, "js": draft.js, "py": draft.py or ""}
         if draft
@@ -468,6 +489,10 @@ def run_python_problem(user, problem_id):
     if not cases:
         return jsonify(error="This problem has no tests"), 400
     outcome = run_student_python(code, problem.function_name, cases, mode)
+    if mode == "test":
+        results = outcome.get("results") or []
+        if results and all(item.get("passed") for item in results):
+            record_solved(user.id, problem.id)
     return jsonify(outcome)
 
 
@@ -480,6 +505,7 @@ def delete_problem(user, problem_id):
     ProblemTest.query.filter_by(problem_id=problem.id).delete()
     Draft.query.filter_by(problem_id=problem.id).delete()
     Vote.query.filter_by(problem_id=problem.id).delete()
+    Solved.query.filter_by(problem_id=problem.id).delete()
     db.session.delete(problem)
     db.session.commit()
     return jsonify(ok=True)
@@ -506,6 +532,34 @@ def vote_problem(user, problem_id):
         db.session.add(Vote(user_id=user.id, problem_id=problem.id, value=value))
     db.session.commit()
     return jsonify({"id": problem.id, **vote_fields(problem, user)})
+
+
+@app.post("/api/problems/<int:problem_id>/solved")
+@login_required
+def mark_solved(user, problem_id):
+    """Page problems are tested in the browser, so the browser reports the pass."""
+    problem = db.session.get(Problem, problem_id)
+    if not problem or (problem.focus or "") == "python":
+        return jsonify(error="Not found"), 404
+    record_solved(user.id, problem.id)
+    return jsonify(ok=True)
+
+
+@app.get("/api/leaderboard")
+@login_required
+def leaderboard(user):
+    solved_count = db.func.count(Solved.id)
+    rows = (
+        db.session.query(User.display_name, solved_count)
+        .join(Solved, Solved.user_id == User.id)
+        .group_by(User.id)
+        .order_by(solved_count.desc(), User.display_name)
+        .limit(20)
+        .all()
+    )
+    return jsonify([{"name": name, "solved": count} for name, count in rows])
+
+
 @app.get("/")
 @app.get("/<path:path>")
 def serve_frontend(path=""):

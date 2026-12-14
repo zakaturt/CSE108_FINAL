@@ -4,6 +4,7 @@ import Header from "./components/Header.jsx";
 import SignIn from "./pages/SignIn.jsx";
 import Official from "./pages/Official.jsx";
 import Public from "./pages/Public.jsx";
+import Leaderboard from "./pages/Leaderboard.jsx";
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -26,7 +27,9 @@ export default function App() {
     <>
       <Header user={user} section={section} onSection={setSection} onLogout={handleLogout} />
       <main className="page">
-        {section === "official" ? <Official user={user} /> : <Public user={user} />}
+        {section === "official" && <Official user={user} />}
+        {section === "public" && <Public user={user} />}
+        {section === "leaderboard" && <Leaderboard />}
       </main>
     </>
   );

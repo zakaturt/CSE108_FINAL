@@ -32,17 +32,28 @@ export default function Official({ user }) {
           setProblems((rows) => rows.filter((row) => row.id !== id));
           setOpenId(null);
         }}
+        onSolved={(id) =>
+          setProblems((rows) => rows.map((row) => (row.id === id ? { ...row, solved: true } : row)))
+        }
       />
     );
   }
 
   const shown = problems.filter((problem) => problem.official);
+  const solvedCount = shown.filter((problem) => problem.solved).length;
+  const percent = shown.length ? (solvedCount / shown.length) * 100 : 0;
 
   return (
     <>
       <div className="page-head">
         <h2>Official</h2>
       </div>
+      <div className="progress">
+        <div className="progress-bar" style={{ width: `${percent}%` }} />
+      </div>
+      <p className="hint">
+        {solvedCount} of {shown.length} solved
+      </p>
       {error && <p className="error">{error}</p>}
       <div className="problem-columns">
         <section className="problem-group">

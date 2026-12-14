@@ -115,6 +115,9 @@ export default function Public({ user }) {
         onVoted={(update) =>
           setProblems((rows) => rows.map((row) => (row.id === update.id ? { ...row, ...update } : row)))
         }
+        onSolved={(id) =>
+          setProblems((rows) => rows.map((row) => (row.id === id ? { ...row, solved: true } : row)))
+        }
       />
     );
   }

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import confetti from "canvas-confetti";
 import { api } from "../api.js";
+import CodeEditor from "../components/CodeEditor.jsx";
 
 function escapeClosing(tag, code) {
   return code.replace(new RegExp(`</${tag}`, "gi"), `<\\/${tag}`);
@@ -44,7 +46,18 @@ ${testScript}
 </html>`;
 }
 
-export default function Problem({ problemId, user, onBack, onDeleted, onVoted }) {
+function starterFor(data) {
+  const focus = data.focus || "html";
+  const starters = {
+    html: data.starterHtml,
+    css: data.starterCss,
+    js: data.starterJs,
+    python: data.starterPy,
+  };
+  return starters[focus] || "";
+}
+
+export default function Problem({ problemId, user, onBack, onDeleted, onVoted, onSolved }) {
   const [problem, setProblem] = useState(null);
   const [code, setCode] = useState("");
   const [ready, setReady] = useState(false);
@@ -64,18 +77,12 @@ export default function Problem({ problemId, user, onBack, onDeleted, onVoted })
         if (cancelled) return;
         setProblem(data);
         const focus = data.focus || "html";
-        const starters = {
-          html: data.starterHtml,
-          css: data.starterCss,
-          js: data.starterJs,
-          python: data.starterPy,
-        };
         const draftCode = data.draft
           ? focus === "python"
             ? data.draft.py
             : data.draft[focus]
           : "";
-        setCode(draftCode || starters[focus] || "");
+        setCode(draftCode || starterFor(data));
         setReady(true);
       })
       .catch((err) => {
@@ -122,6 +129,17 @@ export default function Problem({ problemId, user, onBack, onDeleted, onVoted })
     }, 3000);
     return () => clearTimeout(timer);
   }, [running, problem]);
+
+  // Celebrate and record a solve when every test passes
+  useEffect(() => {
+    if (!results || results.length === 0 || !results.every((r) => r.passed)) return;
+    confetti({ particleCount: 140, spread: 75, origin: { y: 0.65 } });
+    setProblem((current) => (current ? { ...current, solved: true } : current));
+    if (onSolved) onSolved(problemId);
+    // Python solves are recorded by the server when the tests run.
+    if ((problem?.focus || "html") !== "python") api.markSolved(problemId).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [results]);
 
   function pageParts(withTests) {
     const focus = problem.focus || "html";
@@ -195,6 +213,23 @@ export default function Problem({ problemId, user, onBack, onDeleted, onVoted })
     setPreview(pageDocument(pageParts(true)));
   }
 
+  function handleReset() {
+    if (window.confirm("Reset to the starter code? Your changes will be lost.")) {
+      setCode(starterFor(problem));
+      setResults(null);
+      setOutput("");
+    }
+  }
+
+  // Ctrl/Cmd + Enter runs the tests (capture phase so the editor doesn't insert a newline)
+  function onEditorKeys(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!running && problem) handleTest();
+    }
+  }
+
   async function handleVote(value) {
     setError("");
     try {
@@ -225,89 +260,97 @@ export default function Problem({ problemId, user, onBack, onDeleted, onVoted })
   const focusName = focus === "css" ? "CSS" : focus === "js" ? "JavaScript" : isPython ? "Python" : "HTML";
 
   return (
-    <>
-      <button className="btn secondary" type="button" onClick={onBack}>
-        Back to problems
-      </button>
-      <div className="title-row">
-        <h2>{problem.title}</h2>
-        <span className={`difficulty ${problem.difficulty || "easy"}`}>
-          {problem.difficulty === "medium" ? "Medium" : problem.difficulty === "hard" ? "Hard" : "Easy"}
-        </span>
-      </div>
-      <p className="description">{problem.description}</p>
-      {!problem.official && (
-        <p className="votes">
-          <button
-            type="button"
-            className={problem.myVote === 1 ? "vote up" : "vote"}
-            onClick={() => handleVote(1)}
-          >
-            👍
-          </button>
-          <span>{(problem.score || 0) > 0 ? `+${problem.score}` : problem.score || 0}</span>
-          <button
-            type="button"
-            className={problem.myVote === -1 ? "vote down" : "vote"}
-            onClick={() => handleVote(-1)}
-          >
-            👎
-          </button>
-        </p>
-      )}
-      {error && <p className="error">{error}</p>}
-      <label>
-        {focusName}
-        <textarea className="code" value={code} onChange={(e) => setCode(e.target.value)} />
-      </label>
-      <div className="actions row">
-        <button className="btn" type="button" onClick={handleRun} disabled={running}>
-          Run
+    <div className="problem-split">
+      <section className="problem-left">
+        <button className="btn secondary" type="button" onClick={onBack}>
+          Back to problems
         </button>
-        <button className="btn" type="button" onClick={handleTest} disabled={running}>
-          Test
-        </button>
-        {problem.authorId === user.id && (
-          <button className="btn danger" type="button" onClick={handleDelete}>
-            Remove
-          </button>
-        )}
-      </div>
-      {results && (
-        <div className="results">
-          <p>
-            {passed} of {results.length} passed
-          </p>
-          <ul>
-            {results.map((result, index) => (
-              <li key={index} className={result.passed ? "pass" : "fail"}>
-                <strong>{result.passed ? "Pass" : "Fail"}</strong> {result.label || result.selector}
-                {result.error && <span> — {result.error}</span>}
-                {!result.passed && !result.error && result.expected !== undefined && (
-                  <span>
-                    {" "}
-                    — expected “{result.expected}”, got “{result.actual}”
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
+        <div className="title-row">
+          <h2>{problem.title}</h2>
+          <span className={`pill ${problem.difficulty || "easy"}`}>
+            {problem.difficulty === "medium" ? "Medium" : problem.difficulty === "hard" ? "Hard" : "Easy"}
+          </span>
         </div>
-      )}
-      {output && <pre className="run-output">{output}</pre>}
-      {preview && (
-        <>
-          <h3>Preview</h3>
-          <iframe
-            key={runId}
-            ref={iframeRef}
-            className="preview"
-            title="Preview"
-            sandbox="allow-scripts"
-            srcDoc={preview}
-          />
-        </>
-      )}
-    </>
+        {problem.solved && <p className="notice">✓ Solved</p>}
+        <p className="description">{problem.description}</p>
+        {!problem.official && (
+          <p className="votes">
+            <button
+              type="button"
+              className={problem.myVote === 1 ? "vote up" : "vote"}
+              onClick={() => handleVote(1)}
+            >
+              👍
+            </button>
+            <span>{(problem.score || 0) > 0 ? `+${problem.score}` : problem.score || 0}</span>
+            <button
+              type="button"
+              className={problem.myVote === -1 ? "vote down" : "vote"}
+              onClick={() => handleVote(-1)}
+            >
+              👎
+            </button>
+          </p>
+        )}
+      </section>
+
+      <section className="problem-right" onKeyDownCapture={onEditorKeys}>
+        {error && <p className="error">{error}</p>}
+        <div className="editor-label">{focusName}</div>
+        <CodeEditor value={code} onChange={setCode} language={focus} />
+        <div className="actions row">
+          <button className="btn" type="button" onClick={handleRun} disabled={running}>
+            Run
+          </button>
+          <button className="btn" type="button" onClick={handleTest} disabled={running}>
+            Test
+          </button>
+          <button className="btn secondary" type="button" onClick={handleReset}>
+            Reset
+          </button>
+          {problem.authorId === user.id && (
+            <button className="btn danger" type="button" onClick={handleDelete}>
+              Remove
+            </button>
+          )}
+          <span className="hint">Ctrl/⌘ + Enter runs the tests</span>
+        </div>
+        {results && (
+          <div className="results">
+            <p>
+              {passed} of {results.length} passed
+            </p>
+            <ul>
+              {results.map((result, index) => (
+                <li key={index} className={result.passed ? "pass" : "fail"}>
+                  <strong>{result.passed ? "Pass" : "Fail"}</strong> {result.label || result.selector}
+                  {result.error && <span> — {result.error}</span>}
+                  {!result.passed && !result.error && result.expected !== undefined && (
+                    <span>
+                      {" "}
+                      — expected “{result.expected}”, got “{result.actual}”
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {output && <pre className="run-output">{output}</pre>}
+        {preview && (
+          <>
+            <h3>Preview</h3>
+            <iframe
+              key={runId}
+              ref={iframeRef}
+              className="preview"
+              title="Preview"
+              sandbox="allow-scripts"
+              srcDoc={preview}
+            />
+          </>
+        )}
+      </section>
+    </div>
   );
 }
