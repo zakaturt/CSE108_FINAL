@@ -1,0 +1,13 @@
+{
+  "title": "Count the vowels",
+  "description": "count_vowels(text) should return how many vowels (a, e, i, o, u) the text has, ignoring upper or lower case. The function is wrong. Fix it.",
+  "focus": "python",
+  "difficulty": "medium",
+  "function": "count_vowels",
+  "tests": [
+    { "args": ["banana"], "expected": 3 },
+    { "args": ["SKY"], "expected": 0 },
+    { "args": ["Education"], "expected": 5 },
+    { "args": ["queue"], "expected": 4 }
+  ]
+}

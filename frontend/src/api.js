@@ -39,4 +39,6 @@ export const api = {
   runPython: (id, code, mode) =>
     request("POST", `/api/problems/${id}/python`, { code, mode }),
   vote: (id, value) => request("POST", `/api/problems/${id}/vote`, { value }),
+  markSolved: (id) => request("POST", `/api/problems/${id}/solved`),
+  leaderboard: () => request("GET", "/api/leaderboard"),
 };
