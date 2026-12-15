@@ -1,6 +1,6 @@
 # CSE108 - Final - Co'de'Bugging
 
-A co-op/comp game for learning functions of CSE 108. 
+A co-op/comp game for learning functions of CSE 108 - on zakaturt.pythonanywhere.com. 
 
 **Server:** Flask, Flask-SQLAlchemy and Flask-Admin.
 
