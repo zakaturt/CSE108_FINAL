@@ -1,9 +1,13 @@
 @echo off
-rem Double-click this file to start CSE 108 LEET on Windows.
-setlocal
+rem Double-click this file to start Co'de'Bugging on Windows.
+rem Closing this window (or Ctrl+C) stops the server and frees the port.
+setlocal EnableExtensions
 cd /d "%~dp0"
 
-if "%PORT%"=="" set "PORT=5050"
+if "%PORT%"=="" set "PORT=5000"
+
+rem A crash can leave the port busy; free it first.
+call :release_port
 
 where node >nul 2>&1
 if errorlevel 1 (
@@ -31,15 +35,15 @@ if not defined PYEXE (
   exit /b 1
 )
 
-if not exist "backend\.venv\Scripts\python.exe" (
-  %PYEXE% -m venv backend\.venv
+if not exist ".venv\Scripts\python.exe" (
+  %PYEXE% -m venv .venv
   if errorlevel 1 (
     echo Could not create the Python environment.
     pause
     exit /b 1
   )
 )
-set "PYBIN=%~dp0backend\.venv\Scripts\python.exe"
+set "PYBIN=%~dp0.venv\Scripts\python.exe"
 
 "%PYBIN%" -m pip install --disable-pip-version-check -q -r "%~dp0backend\requirements.txt"
 if errorlevel 1 (
@@ -49,7 +53,7 @@ if errorlevel 1 (
 )
 
 if not exist "backend\.env" (
-  "%PYBIN%" -c "import pathlib,secrets; root=pathlib.Path('.').resolve(); db=(root/'backend'/'app.db').as_posix(); pathlib.Path('backend/.env').write_text('SECRET_KEY='+secrets.token_hex(32)+'\nDATABASE_URL=sqlite:///'+db+'\n', encoding='utf-8')"
+  "%PYBIN%" -c "import pathlib,secrets; pathlib.Path('backend/.env').write_text('SECRET_KEY='+secrets.token_hex(32)+'\nCOOKIE_SECURE=0\n', encoding='utf-8')"
   if errorlevel 1 (
     echo Could not write backend\.env
     pause
@@ -58,7 +62,7 @@ if not exist "backend\.env" (
 )
 
 pushd frontend
-call npm install
+call npm install --no-audit --no-fund
 if errorlevel 1 (
   popd
   echo npm install failed.
@@ -74,13 +78,39 @@ if errorlevel 1 (
 )
 popd
 
+"%PYBIN%" backend\seed.py
+
 echo.
 echo Open http://localhost:%PORT%
-echo Press Ctrl+C to stop.
+echo Press Ctrl+C to stop. The port is released when this window closes.
 echo.
-set "FLASK_DEBUG=1"
 "%PYBIN%" backend\app.py
+set "CODE=%ERRORLEVEL%"
+
 echo.
 echo Server stopped.
+call :release_port
+echo.
 pause
+exit /b %CODE%
+
+rem Free the port when done. Only python listeners are stopped.
+:release_port
+setlocal EnableExtensions
+set "KILLED="
+for /f "tokens=5" %%P in ('netstat -ano -p tcp ^| findstr /c:":%PORT% " ^| findstr /i "LISTENING"') do (
+  call :kill_python %%P
+)
+if defined KILLED echo Port %PORT% is free again.
+endlocal
+exit /b 0
+
+:kill_python
+set "TARGET=%~1"
+if "%TARGET%"=="0" exit /b 0
+tasklist /fi "PID eq %TARGET%" /nh 2>nul | findstr /i "python.exe" >nul
+if not errorlevel 1 (
+  taskkill /f /t /pid %TARGET% >nul 2>&1
+  set "KILLED=1"
+)
 exit /b 0

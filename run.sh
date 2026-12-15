@@ -1,23 +1,38 @@
 #!/usr/bin/env bash
+# Start Co'de'Bugging on http://localhost:5000.
+# Installs dependencies on first run, then serves Flask and the built app.
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")" && pwd)"
-cd "$ROOT"
+cd "$(dirname "$0")"
 
-if [ ! -d backend/.venv ]; then
-  python3 -m venv backend/.venv
-fi
-backend/.venv/bin/pip install -r backend/requirements.txt
+PORT="${PORT:-5000}"
 
-if [ ! -f backend/.env ]; then
-  SECRET="$(backend/.venv/bin/python -c 'import secrets; print(secrets.token_hex(32))')"
-  cat > backend/.env <<EOF
-SECRET_KEY=${SECRET}
-DATABASE_URL=sqlite:///${ROOT}/backend/app.db
-EOF
+if [ -d ".venv/Scripts" ]; then
+  PYTHON=".venv/Scripts/python.exe"   # Windows (Git Bash)
+else
+  PYTHON=".venv/bin/python"
 fi
 
-(cd frontend && npm install && npm run build)
+if [ ! -x "$PYTHON" ]; then
+  echo "Creating the Python virtual environment…"
+  python3 -m venv .venv 2>/dev/null || python -m venv .venv
+  if [ -d ".venv/Scripts" ]; then PYTHON=".venv/Scripts/python.exe"; else PYTHON=".venv/bin/python"; fi
+fi
 
-export FLASK_DEBUG=1
-export PORT="${PORT:-5050}"
-exec backend/.venv/bin/python backend/app.py
+"$PYTHON" -m pip install --disable-pip-version-check -q -r backend/requirements.txt
+
+if [ ! -f "backend/.env" ]; then
+  "$PYTHON" -c "import pathlib, secrets; pathlib.Path('backend/.env').write_text('SECRET_KEY=' + secrets.token_hex(32) + '\nCOOKIE_SECURE=0\n', encoding='utf-8')"
+  echo "Wrote backend/.env with a fresh SECRET_KEY."
+fi
+
+echo "Building the React client…"
+(cd frontend && npm install --no-audit --no-fund && npm run build)
+
+echo "Seeding challenges (idempotent)…"
+"$PYTHON" backend/seed.py
+
+echo
+echo "Open http://localhost:${PORT}"
+echo "Press Ctrl+C to stop."
+echo
+PORT="$PORT" "$PYTHON" backend/app.py
