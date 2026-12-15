@@ -22,6 +22,7 @@ export default function Lobby() {
   const [seconds, setSeconds] = useState(120);
   const [mode, setMode] = useState("coop");
   const [stake, setStake] = useState(10);
+  const [hidden, setHidden] = useState(false);
   const [code, setCode] = useState("");
   const [openRooms, setOpenRooms] = useState([]);
   const [error, setError] = useState("");
@@ -36,12 +37,30 @@ export default function Lobby() {
 
   useEffect(() => {
     let alive = true;
-    api
-      .rooms()
-      .then((rows) => alive && setOpenRooms(rows))
-      .catch(() => alive && setOpenRooms([]));
+
+    async function load() {
+      try {
+        const rows = await api.rooms();
+        if (alive) setOpenRooms(rows);
+      } catch {
+        if (alive) setOpenRooms([]);
+      }
+    }
+
+    load();
+    // Keep the list fresh, so new rooms show up without a page refresh.
+    const timer = setInterval(load, 4000);
+    const wake = () => {
+      if (!document.hidden) load();
+    };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("focus", wake);
+
     return () => {
       alive = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("focus", wake);
     };
   }, []);
 
@@ -49,7 +68,7 @@ export default function Lobby() {
     setBusy(true);
     setError("");
     try {
-      const state = await api.createRoom(rounds, seconds, mode, stake);
+      const state = await api.createRoom(rounds, seconds, mode, stake, hidden);
       localStorage.setItem("cdb_last_room", state.room_code);
       navigate(`/room/${state.room_code}`);
     } catch (err) {
@@ -90,7 +109,8 @@ export default function Lobby() {
         <div>
           <h1>Co&apos;de&apos;Bugging</h1>
           <p className="muted">
-            One broken JavaScript function, one shared editor, one clock. Fix it together.
+            One broken JavaScript function, one clock, up to eight players. Fix it as a team,
+            or race them for rating.
           </p>
         </div>
         <div className="player-card card">
@@ -161,6 +181,29 @@ export default function Lobby() {
           ) : null}
 
           <div className="field">
+            <span className="muted small">Room code</span>
+            <ToggleButtonGroup
+              exclusive
+              size="small"
+              value={hidden ? "hidden" : "public"}
+              onChange={(_, value) => value && setHidden(value === "hidden")}
+              aria-label="Room code"
+            >
+              <ToggleButton value="public" aria-label="Show room in the open list">
+                Public
+              </ToggleButton>
+              <ToggleButton value="hidden" aria-label="Keep the room off the open list">
+                Hidden
+              </ToggleButton>
+            </ToggleButtonGroup>
+            <span className="muted small">
+              {hidden
+                ? "Hidden: the room stays off the open list and the code starts masked. Share the code yourself."
+                : "Public: the room shows in the open list. Anyone can join with the code."}
+            </span>
+          </div>
+
+          <div className="field">
             <span className="muted small">Rounds</span>
             <ToggleButtonGroup
               exclusive
@@ -221,15 +264,24 @@ export default function Lobby() {
             </Button>
           </form>
 
-          <h3 className="subsection">Rooms waiting for players</h3>
+          <div className="section-title">
+            <h3 className="subsection">Rooms you can join</h3>
+            <span className="live-tag" title="This list updates by itself">
+              live
+            </span>
+          </div>
           {openRooms.length === 0 ? (
-            <p className="muted small">No open rooms right now. Create one and invite a friend.</p>
+            <p className="muted small">
+              No open rooms right now. This list updates by itself — create one and invite a
+              friend.
+            </p>
           ) : (
             <ul className="room-list">
               {openRooms.map((room) => (
                 <li key={room.room_code}>
                   <Link to={`/room/${room.room_code}`}>
                     <strong>{room.room_code}</strong>
+                    {room.status === "playing" ? <span className="tag">running</span> : null}
                     <span className="muted small">
                       {room.host} · {room.players} player{room.players === 1 ? "" : "s"} ·{" "}
                       {room.rounds}×{room.round_seconds}s · {room.mode === "comp" ? "comp" : "co-op"}

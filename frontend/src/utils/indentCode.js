@@ -1,16 +1,19 @@
 const INDENT = "\t";
-const OUTDENT = /^(\t| {1,2})/;
+const OUTDENT = /^( {1,2}|\t)/;
 
-/** Indent or outdent the selected lines and move the caret with them. */
-export function indentSelection(value, start, end, outdent = false) {
+/**
+ * Indent or outdent the selected lines and move the caret with them.
+ * The unit is a tab for JavaScript and four spaces for Python.
+ */
+export function indentSelection(value, start, end, outdent = false, unit = INDENT) {
+  const indent = unit || INDENT;
   const hasSelection = start !== end;
 
-  // No selection: insert one tab.
   if (!outdent && !hasSelection) {
     return {
-      value: `${value.slice(0, start)}${INDENT}${value.slice(end)}`,
-      start: start + INDENT.length,
-      end: end + INDENT.length,
+      value: `${value.slice(0, start)}${indent}${value.slice(start)}`,
+      start: start + indent.length,
+      end: end + indent.length,
     };
   }
 
@@ -19,7 +22,12 @@ export function indentSelection(value, start, end, outdent = false) {
   const lineEnd = nextBreak === -1 ? value.length : nextBreak;
 
   const lines = value.slice(lineStart, lineEnd).split("\n");
-  const changed = lines.map((line) => (outdent ? line.replace(OUTDENT, "") : INDENT + line));
+  // A tab undoes a tab or a short space run. Spaces undo a tab or the same run.
+  const outdentRe =
+    indent === INDENT ? OUTDENT : new RegExp(`^(\\t| {1,${indent.length}})`);
+  const changed = lines.map((line) =>
+    outdent ? line.replace(outdentRe, "") : indent + line
+  );
   const shifts = changed.map((line, index) => line.length - lines[index].length);
   const nextValue = `${value.slice(0, lineStart)}${changed.join("\n")}${value.slice(lineEnd)}`;
 

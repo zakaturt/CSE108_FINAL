@@ -1,4 +1,4 @@
-"""Load 12 bugs and the demo admin account.
+"""Load 12 JavaScript bugs, their 12 Python twins, and the demo admin.
 
 Run it as often as you like: existing bugs and accounts stay as they are.
 """
@@ -80,6 +80,54 @@ HINTS = {
         "slice needs the start before the end. You want only the first letter "
         "of each part."
     ),
+    "Sum the array (Python)": (
+        "The loop walks nums[1:], so the first value never reaches the total. "
+        "Trace total([2, 5, 3]) by hand."
+    ),
+    "Reverse the word (Python)": (
+        "The letters come back in the right order, but as a list. The tests compare "
+        "strings, so find the step that joins the letters into one word."
+    ),
+    "Largest without sorting (Python)": (
+        'key=str asks sorted() to order the values as text, so "9" lands above "10". '
+        "Compare the case [1, 2, 3] (passes) with [10, 9, 1] (fails)."
+    ),
+    "Count the vowels (Python)": (
+        "re.match looks only at the start of the text, so every word counts 0 or 1. "
+        "'beautiful' holds 5 vowels and reports 0."
+    ),
+    "Fizz for numbers (Python)": (
+        "The Fizz and Buzz branches are right. The last line returns the number "
+        "itself, and the test for 7 expects text. Check that return path."
+    ),
+    "Title case keeps shouting (Python)": (
+        'word[1:] keeps the rest of each word exactly as typed, so "tHE" keeps its '
+        "capital letters. Which part of each word still has to change?"
+    ),
+    "Unique values only (Python)": (
+        'The loop asks "have I seen this number before?" and then keeps the repeat. '
+        "A first sighting should stay and a repeat should go."
+    ),
+    "Palindrome casing (Python)": (
+        "'racecar' passes and 'Racecar' fails, so only the letter case differs. "
+        "Make both sides the same case before the check."
+    ),
+    "Average score (Python)": (
+        "The sum is right: [2, 4] adds to 6. The divisor is one larger than the "
+        "number of values. Compare it with len(nums)."
+    ),
+    "Factorial off by one factor (Python)": (
+        "Work out factorial(4) on paper: range(1, 4) multiplies 1, 2 and 3 and gives 6. "
+        "The highest factor is missing. Look where the loop stops."
+    ),
+    "Even numbers filter (Python)": (
+        "n % 2 gives 0 for an even number and 1 for an odd one, so the even values are "
+        "dropped. Ask the condition a yes/no question about being even."
+    ),
+    "Initials of a name (Python)": (
+        'part[1:1] starts and ends at the same place, so it always gives "". You want '
+        "only the first letter of each part."
+    ),
 }
 
 
@@ -103,9 +151,9 @@ CHALLENGES = [
         ),
         "test_cases": [
             _case([[]], 0),
-            _case([[[2, 5, 3]]], 10),
-            _case([[[-1, 1]]], 0),
-            _case([[[4]]], 4),
+            _case([[2, 5, 3]], 10),
+            _case([[-1, 1]], 0),
+            _case([[4]], 4),
         ],
     },
     {
@@ -141,10 +189,10 @@ CHALLENGES = [
             "}\n"
         ),
         "test_cases": [
-            _case([[[1, 2, 3]]], 3),
-            _case([[[10, 9, 1]]], 10),
-            _case([[[100, 2, 30]]], 100),
-            _case([[[-5, -1]]], -1),
+            _case([[1, 2, 3]], 3),
+            _case([[10, 9, 1]], 10),
+            _case([[100, 2, 30]], 100),
+            _case([[-5, -1]], -1),
         ],
     },
     {
@@ -231,9 +279,9 @@ CHALLENGES = [
             "}\n"
         ),
         "test_cases": [
-            _case([[[1, 2, 2, 3]]], [1, 2, 3]),
-            _case([[[5, 5, 5]]], [5]),
-            _case([[[7]]], [7]),
+            _case([[1, 2, 2, 3]], [1, 2, 3]),
+            _case([[5, 5, 5]], [5]),
+            _case([[7]], [7]),
         ],
     },
     {
@@ -274,9 +322,9 @@ CHALLENGES = [
             "}\n"
         ),
         "test_cases": [
-            _case([[[2, 4]]], 3),
-            _case([[[10, 20, 30]]], 20),
-            _case([[[5]]], 5),
+            _case([[2, 4]], 3),
+            _case([[10, 20, 30]], 20),
+            _case([[5]], 5),
         ],
     },
     {
@@ -317,9 +365,9 @@ CHALLENGES = [
             "}\n"
         ),
         "test_cases": [
-            _case([[[1, 2, 3, 4]]], [2, 4]),
-            _case([[[2, 4]]], [2, 4]),
-            _case([[[1, 3]]], []),
+            _case([[1, 2, 3, 4]], [2, 4]),
+            _case([[2, 4]], [2, 4]),
+            _case([[1, 3]], []),
         ],
     },
     {
@@ -347,6 +395,258 @@ CHALLENGES = [
 ]
 
 
+# The same 12 ideas in Python. Names use underscores, so the language shows.
+PY_CHALLENGES = [
+    {
+        "title": "Sum the array (Python)",
+        "prompt": (
+            "total(nums) should add every number in the list, but the answer is always "
+            "short by one value. Find the line that skips work and fix it."
+        ),
+        "fn_name": "total",
+        "difficulty": "easy",
+        "buggy_code": (
+            "def total(nums):\n"
+            "    total = 0\n"
+            "    for n in nums[1:]:\n"
+            "        total += n\n"
+            "    return total\n"
+        ),
+        "test_cases": [
+            _case([[]], 0),
+            _case([[2, 5, 3]], 10),
+            _case([[-1, 1]], 0),
+            _case([[4]], 4),
+        ],
+    },
+    {
+        "title": "Reverse the word (Python)",
+        "prompt": (
+            "reverse_word('abc') returns the characters in the right order, but as a "
+            "list. The tests compare strings, so return one word."
+        ),
+        "fn_name": "reverse_word",
+        "difficulty": "easy",
+        "buggy_code": (
+            "def reverse_word(word):\n"
+            "    return list(word)[::-1]\n"
+        ),
+        "test_cases": [
+            _case(["abc"], "cba"),
+            _case(["a"], "a"),
+            _case(["hello"], "olleh"),
+        ],
+    },
+    {
+        "title": "Largest without sorting (Python)",
+        "prompt": (
+            "largest(nums) works for single digits but returns the wrong number once a "
+            "value has two digits. The list is ordered by an unexpected rule."
+        ),
+        "fn_name": "largest",
+        "difficulty": "medium",
+        "buggy_code": (
+            "def largest(nums):\n"
+            "    return sorted(nums, key=str)[-1]\n"
+        ),
+        "test_cases": [
+            _case([[1, 2, 3]], 3),
+            _case([[10, 9, 1]], 10),
+            _case([[100, 2, 30]], 100),
+            _case([[-5, -1]], -1),
+        ],
+    },
+    {
+        "title": "Count the vowels (Python)",
+        "prompt": (
+            "count_vowels('beautiful') should be 5 but comes back as 0. Every longer "
+            "word gets the same wrong answer."
+        ),
+        "fn_name": "count_vowels",
+        "difficulty": "easy",
+        "buggy_code": (
+            "import re\n"
+            "\n"
+            "def count_vowels(text):\n"
+            "    match = re.match(\"[aeiou]\", text, re.IGNORECASE)\n"
+            "    return 1 if match else 0\n"
+        ),
+        "test_cases": [
+            _case(["beautiful"], 5),
+            _case(["rhythm"], 0),
+            _case(["AEIOU"], 5),
+        ],
+    },
+    {
+        "title": "Fizz for numbers (Python)",
+        "prompt": (
+            "fizz_value(n) is right for 3, 5, and 15, but a plain number comes back as a "
+            "number instead of text. The tests compare strings."
+        ),
+        "fn_name": "fizz_value",
+        "difficulty": "easy",
+        "buggy_code": (
+            "def fizz_value(n):\n"
+            "    if n % 15 == 0:\n"
+            "        return \"FizzBuzz\"\n"
+            "    if n % 3 == 0:\n"
+            "        return \"Fizz\"\n"
+            "    if n % 5 == 0:\n"
+            "        return \"Buzz\"\n"
+            "    return n\n"
+        ),
+        "test_cases": [
+            _case([7], "7"),
+            _case([3], "Fizz"),
+            _case([5], "Buzz"),
+            _case([15], "FizzBuzz"),
+        ],
+    },
+    {
+        "title": "Title case keeps shouting (Python)",
+        "prompt": (
+            "title_case('hello world') works, but mixed-case input keeps its old "
+            "capital letters in the middle of words."
+        ),
+        "fn_name": "title_case",
+        "difficulty": "medium",
+        "buggy_code": (
+            "def title_case(text):\n"
+            "    return \" \".join(word[0].upper() + word[1:] for word in text.split(\" \"))\n"
+        ),
+        "test_cases": [
+            _case(["hello world"], "Hello World"),
+            _case(["tHE bug"], "The Bug"),
+            _case(["mIxEd CaSe"], "Mixed Case"),
+        ],
+    },
+    {
+        "title": "Unique values only (Python)",
+        "prompt": (
+            "unique(nums) should drop repeats, but it returns only the values that "
+            "appeared more than once — and keeps each repeat."
+        ),
+        "fn_name": "unique",
+        "difficulty": "hard",
+        "buggy_code": (
+            "def unique(nums):\n"
+            "    seen = set()\n"
+            "    repeats = []\n"
+            "    for n in nums:\n"
+            "        if n in seen:\n"
+            "            repeats.append(n)\n"
+            "        else:\n"
+            "            seen.add(n)\n"
+            "    return repeats\n"
+        ),
+        "test_cases": [
+            _case([[1, 2, 2, 3]], [1, 2, 3]),
+            _case([[5, 5, 5]], [5]),
+            _case([[7]], [7]),
+        ],
+    },
+    {
+        "title": "Palindrome casing (Python)",
+        "prompt": (
+            "is_palindrome('racecar') is True but is_palindrome('Racecar') is False. "
+            "Capital letters should not matter."
+        ),
+        "fn_name": "is_palindrome",
+        "difficulty": "medium",
+        "buggy_code": (
+            "def is_palindrome(text):\n"
+            "    return text[::-1] == text\n"
+        ),
+        "test_cases": [
+            _case(["racecar"], True),
+            _case(["Racecar"], True),
+            _case(["hello"], False),
+        ],
+    },
+    {
+        "title": "Average score (Python)",
+        "prompt": (
+            "average([2, 4]) should be 3 but returns 2. The total is right — the count "
+            "is not."
+        ),
+        "fn_name": "average",
+        "difficulty": "medium",
+        "buggy_code": (
+            "def average(nums):\n"
+            "    return sum(nums) / (len(nums) + 1)\n"
+        ),
+        "test_cases": [
+            _case([[2, 4]], 3),
+            _case([[10, 20, 30]], 20),
+            _case([[5]], 5),
+        ],
+    },
+    {
+        "title": "Factorial off by one factor (Python)",
+        "prompt": (
+            "factorial(4) returns 6 and factorial(6) returns 120. The smallest inputs "
+            "look fine, which hides the missing multiplication."
+        ),
+        "fn_name": "factorial",
+        "difficulty": "hard",
+        "buggy_code": (
+            "def factorial(n):\n"
+            "    result = 1\n"
+            "    for i in range(1, n):\n"
+            "        result *= i\n"
+            "    return result\n"
+        ),
+        "test_cases": [
+            _case([0], 1),
+            _case([1], 1),
+            _case([4], 24),
+            _case([6], 720),
+        ],
+    },
+    {
+        "title": "Even numbers filter (Python)",
+        "prompt": (
+            "evens_only([1, 2, 3, 4]) returns the odd numbers. The condition asks the "
+            "wrong question."
+        ),
+        "fn_name": "evens_only",
+        "difficulty": "easy",
+        "buggy_code": (
+            "def evens_only(nums):\n"
+            "    return [n for n in nums if n % 2]\n"
+        ),
+        "test_cases": [
+            _case([[1, 2, 3, 4]], [2, 4]),
+            _case([[2, 4]], [2, 4]),
+            _case([[1, 3]], []),
+        ],
+    },
+    {
+        "title": "Initials of a name (Python)",
+        "prompt": (
+            "initials('Ada Lovelace') should be 'AL' but comes back as an empty string. "
+            "Something is taking a slice of nothing."
+        ),
+        "fn_name": "initials",
+        "difficulty": "medium",
+        "buggy_code": (
+            "def initials(full_name):\n"
+            "    return \"\".join(part[1:1] for part in full_name.split(\" \"))\n"
+        ),
+        "test_cases": [
+            _case(["Ada Lovelace"], "AL"),
+            _case(["grace brewster hopper"], "GBH"),
+            _case(["Ada"], "A"),
+        ],
+    },
+]
+
+for _spec in CHALLENGES:
+    _spec.setdefault("language", "js")
+for _spec in PY_CHALLENGES:
+    _spec.setdefault("language", "py")
+
+
 def seed():
     with app.app_context():
         db.create_all()
@@ -365,7 +665,7 @@ def seed():
 
         created = 0
         hinted = 0
-        for spec in CHALLENGES:
+        for spec in CHALLENGES + PY_CHALLENGES:
             hint = HINTS.get(spec["title"], "")
             existing = BugChallenge.query.filter(
                 db.func.lower(BugChallenge.title) == spec["title"].lower()
@@ -379,6 +679,7 @@ def seed():
             db.session.add(
                 BugChallenge(
                     title=spec["title"],
+                    language=spec.get("language", "js"),
                     prompt=spec["prompt"],
                     hint=hint,
                     buggy_code=spec["buggy_code"],

@@ -94,9 +94,7 @@ echo.
 pause
 exit /b %CODE%
 
-rem ---------------------------------------------------------------------------
-rem Stop whatever python process is still listening on %PORT% so the port is
-rem free for the next run. Non-python listeners are left alone.
+rem Free the port for the next run. Only python listeners are stopped.
 :release_port
 setlocal EnableExtensions
 set "KILLED="

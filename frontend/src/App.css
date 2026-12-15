@@ -475,6 +475,31 @@ textarea:focus {
 .join-form {
   display: flex;
   gap: 10px;
+  flex-wrap: wrap;
+}
+
+.join-form .code-input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.live-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.live-tag::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--good);
+  animation: pulse 2s ease-in-out infinite;
 }
 
 .code-input {
@@ -503,6 +528,7 @@ textarea:focus {
   border-radius: 10px;
   border: 1px solid var(--line);
   color: var(--text);
+  flex-wrap: wrap;
 }
 
 .room-list a:hover {
@@ -1200,6 +1226,92 @@ textarea:focus {
   .case-row,
   .row-3 {
     grid-template-columns: 1fr;
+  }
+
+  .nav-links {
+    flex-wrap: wrap;
+  }
+
+  .podium-actions,
+  .editor-actions {
+    flex-wrap: wrap;
+  }
+
+  .table th,
+  .table td {
+    padding: 7px 5px;
+  }
+}
+
+@media (max-width: 520px) {
+  .page {
+    padding: 16px 12px 48px;
+    gap: 14px;
+  }
+
+  .card {
+    padding: 14px;
+  }
+
+  h1 {
+    font-size: 23px;
+  }
+
+  h2 {
+    font-size: 17px;
+  }
+
+  .nav {
+    padding: 10px 12px;
+  }
+
+  .nav-links a {
+    padding: 6px 9px;
+    font-size: 13px;
+  }
+
+  .arena-head-right {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .room-code {
+    font-size: 19px;
+  }
+
+  .timer {
+    font-size: 17px;
+    padding: 3px 9px;
+  }
+
+  .room-code-big {
+    font-size: 20px;
+    letter-spacing: 0.12em;
+    padding: 12px;
+  }
+
+  .editor {
+    min-height: 200px;
+    font-size: 13px;
+  }
+
+  .stat-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .rejoin-banner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  /* Keep the heading on its own line, with the buttons below it. */
+  .panel-head {
+    flex-wrap: wrap;
+  }
+
+  .editor-actions {
+    width: 100%;
   }
 }
 

@@ -3,7 +3,9 @@
 A co-op/comp game for learning functions of CSE 108. 
 
 **Server:** Flask, Flask-SQLAlchemy and Flask-Admin.
+
 **Client:** React with Vite.
+
 **Host:** Flask also serves the built client, so the app uses one address (origin)
 and the login cookie works without extra setup.
 
@@ -82,6 +84,21 @@ also shows where your teammates put their cursor.
 In comp mode, each player picks a stake in the waiting room (1–50, default 10).
 The most picked stake wins. A tie goes to the host's pick.
 
+## Two languages
+
+The pool holds 24 bugs: 12 in JavaScript and 12 in Python. The round shows a
+badge with its language. The editor, the tests and the Tab key follow it.
+
+| | JavaScript | Python |
+| --- | --- | --- |
+| Runs | In the browser, at once | In the browser, through Pyodide (Python in WebAssembly) |
+| First round | No download | Downloads about 10 MB once |
+| Tab key | One tab | Four spaces |
+| Names | `total`, `my$bug` | `total`, `count_words` (letters, numbers, `_`) |
+
+Your code never runs on the server in either language. Python runs in a
+worker. An endless loop is stopped after 8 seconds.
+
 ## Rating and tiers
 
 - A new player starts at 0. Each fixed bug adds 1.
@@ -116,6 +133,35 @@ Your profile shows your last 15 matches and a rating graph.
 
 ---
 
+## Rooms and the editor
+
+- A room code is six letters and numbers. The host picks `Public` (the room shows in
+  the open list) or `Hidden` (it does not).
+- The open list refreshes by itself every 4 seconds, and again when you return to the
+  tab. A new room shows up without a page refresh. A running room carries a `running`
+  tag. A running room that nobody touched for 15 minutes drops off the list.
+- The browser tab title follows the page: `Lobby`, `Leaderboard`, the profile name. In
+  a room it shows the state and the clock, for example `01:56 · Bug 1/3 · ABC123`, so
+  a player in another tab still sees the countdown.
+- A running room takes new players. Join with the code or the invite link, even in the
+  middle of a bug. A late player in comp mode starts with the same buggy code.
+- A finished room takes new players too. They see the result and can queue for the next
+  run. They have no row in the result table, because they did not play that run.
+- The eye button masks the code on screen and leaves the code out of the address bar.
+  A hidden room starts masked.
+- Any player can start a vote to remove another player. The row menu has `Start a
+  vote`; the player who starts it counts as one yes, and a majority of the other
+  players must say yes. A vote needs three players in the room, because the target
+  cannot vote. A vote works during a run and on the result screen. A player removed
+  on the result screen keeps their row there, because the row is match history.
+- Only the host and an admin can remove a player at once. Their row menu also has
+  `Remove now`. A removed player cannot join the room again.
+- The editor suggests words in both languages. Two letters open a list of names from
+  your own code, the function name in play and the language words. `Up` and `Down`
+  move, `Tab` or `Enter` takes one, `Esc` closes the list.
+
+---
+
 ## Project layout
 
 ```
@@ -125,7 +171,7 @@ backend/
   models.py         User, BugChallenge, Match, MatchParticipant, ActiveRoom
   auth_utils.py     password hashing, login tokens, login_required
   elo_utils.py      rating maths and tiers
-  seed.py           12 JavaScript bugs and the admin account
+  seed.py           24 bugs (12 JavaScript, 12 Python) and the admin account
   codebug.db        SQLite database (made on first run)
   routes/
     auth.py         /api/auth/*
@@ -162,13 +208,13 @@ Room calls need the login cookie. Each room call returns the full room state.
 | `GET /api/challenges/mine` | – | Your bugs and their review status |
 | `GET /api/challenges/pending` | – | Admin only: bugs that wait for review |
 | `GET /api/challenges/all` | – | Admin only: every bug with its status |
-| `POST /api/challenges` | `{title, prompt, hint, fn_name, buggy_code, test_cases, difficulty}` | Adds a bug as `pending` |
+| `POST /api/challenges` | `{title, prompt, hint, language, fn_name, buggy_code, test_cases, difficulty}` | Adds a bug as `pending`. `language` is `js` or `py` |
 | `POST /api/challenges/<id>/review` | `{status}` | Admin only: approve or reject a bug |
 | `GET /api/users/<username>` | – | Profile and the last 15 matches |
 | `GET /api/leaderboard` | – | Top 25 players |
-| `GET /api/rooms` | – | Rooms that still wait for players |
+| `GET /api/rooms` | – | Rooms you can join: waiting and running |
 | `POST /api/rooms` | `{rounds, round_seconds, mode, stake}` | Makes a room (`201`) |
-| `POST /api/rooms/<code>/join` | – | Adds you to the room. Also runs on refresh |
+| `POST /api/rooms/<code>/join` | – | Adds you to the room. Also runs on refresh. Works while the match runs |
 | `GET /api/rooms/<code>` | – | The room. The client polls this every 1.5 s |
 | `POST /api/rooms/<code>/stake` | `{stake}` | Comp only: picks a stake |
 | `POST /api/rooms/<code>/start` | – | Host only: starts the match |

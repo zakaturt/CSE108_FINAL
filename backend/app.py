@@ -64,6 +64,16 @@ def ensure_schema():
         )
         db.session.commit()
 
+    # The pool started with JavaScript only, so old rows are JavaScript.
+    if "language" not in columns:
+        db.session.execute(
+            text(
+                "ALTER TABLE bug_challenges ADD COLUMN language VARCHAR(4) "
+                "NOT NULL DEFAULT 'js'"
+            )
+        )
+        db.session.commit()
+
     match_columns = {
         column["name"] for column in sa_inspect(db.engine).get_columns("matches")
     }
@@ -115,12 +125,21 @@ def register_admin(app):
         can_create = False
 
     class ChallengeView(SecureModelView):
-        column_list = ("id", "title", "fn_name", "difficulty", "status", "author")
+        column_list = (
+            "id",
+            "title",
+            "language",
+            "fn_name",
+            "difficulty",
+            "status",
+            "author",
+        )
         column_searchable_list = ["title", "fn_name"]
         column_filters = ["status", "difficulty"]
         column_editable_list = ["status", "difficulty"]
         form_columns = (
             "title",
+            "language",
             "prompt",
             "hint",
             "buggy_code",

@@ -10,8 +10,15 @@ import SaveIcon from "@mui/icons-material/Save";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import { api } from "../api.js";
 import { runBugTests } from "../utils/runBugTests.js";
+import { runPyBugTests } from "../utils/runPyTests.js";
 
 const BLANK_CASE = { args: "[[2, 5, 3]]", expected: "10" };
+
+// Starter code per language, so the right shape is on screen from the start.
+const TEMPLATE = {
+  js: "function myBug(x) {\n  return x;\n}\n",
+  py: "def my_bug(x):\n    return x\n",
+};
 
 const STATUS_COPY = {
   approved: "In the pool",
@@ -28,13 +35,15 @@ export default function CreateBug() {
     hint: "",
     fn_name: "",
     difficulty: "medium",
-    buggy_code: "function myBug(x) {\n  return x;\n}\n",
+    language: "js",
+    buggy_code: TEMPLATE.js,
   });
   const [cases, setCases] = useState([{ ...BLANK_CASE }]);
   const [mine, setMine] = useState([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -46,6 +55,16 @@ export default function CreateBug() {
       alive = false;
     };
   }, []);
+
+  // Replace the starter code only while it is still the starter code.
+  function changeLanguage(language) {
+    const untouched = form.buggy_code === TEMPLATE[form.language];
+    setForm({
+      ...form,
+      language,
+      buggy_code: untouched ? TEMPLATE[language] : form.buggy_code,
+    });
+  }
 
   function updateCase(index, field, value) {
     setCases((rows) => rows.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
@@ -89,7 +108,7 @@ export default function CreateBug() {
     }
   }
 
-  function previewRun() {
+  async function previewRun() {
     setError("");
     setNotice("");
     let parsed;
@@ -99,7 +118,15 @@ export default function CreateBug() {
       setError("Arguments and expected values must be valid JSON.");
       return;
     }
-    const outcome = runBugTests(form.buggy_code, form.fn_name.trim(), parsed);
+    setChecking(true);
+    let outcome;
+    try {
+      outcome = await (form.language === "py"
+        ? runPyBugTests(form.buggy_code, form.fn_name.trim(), parsed)
+        : Promise.resolve(runBugTests(form.buggy_code, form.fn_name.trim(), parsed)));
+    } finally {
+      setChecking(false);
+    }
     setNotice(
       `Buggy code passes ${outcome.passed}/${outcome.total} of these cases` +
         (outcome.passed === outcome.total
@@ -112,9 +139,9 @@ export default function CreateBug() {
     <main className="page">
       <h1>Add a bug challenge</h1>
       <p className="muted">
-        Write a JavaScript function with one real bug, then list the calls that expose it. Everything
-        runs in the browser, so no test code reaches the server. Submissions go to the review queue —
-        an admin approves them before they can appear in a match.
+        Write a function in JavaScript or Python with one real bug, then list the calls that expose
+        it. Everything runs in the browser, so no test code reaches the server. Submissions go to the
+        review queue — an admin approves them before they can appear in a match.
       </p>
 
       <form className="card form-grid" onSubmit={handleSubmit}>
@@ -131,9 +158,18 @@ export default function CreateBug() {
             label="Function name"
             value={form.fn_name}
             onChange={(event) => setForm({ ...form, fn_name: event.target.value })}
-            placeholder="total"
+            placeholder={form.language === "py" ? "count_words" : "total"}
             required
           />
+          <TextField
+            select
+            label="Language"
+            value={form.language}
+            onChange={(event) => changeLanguage(event.target.value)}
+          >
+            <MenuItem value="js">JavaScript</MenuItem>
+            <MenuItem value="py">Python</MenuItem>
+          </TextField>
           <TextField
             select
             label="Difficulty"
@@ -222,8 +258,13 @@ export default function CreateBug() {
           <Button type="submit" variant="contained" startIcon={<SaveIcon />} disabled={busy}>
             {busy ? "Saving…" : "Submit for review"}
           </Button>
-          <Button variant="outlined" startIcon={<PlayArrowIcon />} onClick={previewRun}>
-            Check the bug locally
+          <Button
+            variant="outlined"
+            startIcon={<PlayArrowIcon />}
+            onClick={previewRun}
+            disabled={checking}
+          >
+            {checking ? "Checking…" : "Check the bug locally"}
           </Button>
           <Button component={Link} to="/">
             Back to lobby
@@ -240,7 +281,10 @@ export default function CreateBug() {
             {mine.map((bug) => (
               <li key={bug.id}>
                 <span>
-                  {bug.title} <span className="muted small">· {bug.fn_name}</span>
+                  {bug.title}{" "}
+                  <span className="muted small">
+                    · {bug.fn_name} · {bug.language === "py" ? "Python" : "JavaScript"}
+                  </span>
                 </span>
                 <span className={`pill ${bug.status}`}>{STATUS_COPY[bug.status] || bug.status}</span>
               </li>

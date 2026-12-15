@@ -1,8 +1,7 @@
 /**
  * Runs the tests in this browser tab. The code never goes to Flask.
  *
- * new Function keeps the student function in its own scope. Each call has
- * try/catch, so one bad case does not stop the rest.
+ * Each call has try/catch, so one bad case does not stop the rest.
  */
 
 /** Stable text for a value, so key order does not matter. */
@@ -64,7 +63,7 @@ export function show(value) {
   }
 }
 
-function describeCall(fnName, args) {
+export function describeCall(fnName, args) {
   const shown = (Array.isArray(args) ? args : []).map(show).join(", ");
   return `${fnName}(${shown})`;
 }

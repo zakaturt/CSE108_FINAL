@@ -1,8 +1,6 @@
 /**
- * Small fetch wrapper for the API.
- *
- * Flask serves the build, so calls are same-origin. The login cookie goes
- * along by itself.
+ * Small fetch wrapper for the API. Flask serves the build, so calls are
+ * same-origin and the login cookie goes along by itself.
  */
 export const API_URL = import.meta.env.VITE_API_URL || "";
 
@@ -56,8 +54,14 @@ export const api = {
   leaderboard: () => get("/api/leaderboard"),
 
   rooms: () => get("/api/rooms"),
-  createRoom: (rounds, roundSeconds, mode = "coop", stake = 10) =>
-    post("/api/rooms", { rounds, round_seconds: roundSeconds, mode, stake }),
+  createRoom: (rounds, roundSeconds, mode = "coop", stake = 10, privateRoom = false) =>
+    post("/api/rooms", {
+      rounds,
+      round_seconds: roundSeconds,
+      mode,
+      stake,
+      private: privateRoom,
+    }),
   pickStake: (code, stake) => post(`/api/rooms/${code}/stake`, { stake }),
   room: (code) => get(`/api/rooms/${encodeURIComponent(code)}`),
   joinRoom: (code) => post(`/api/rooms/${encodeURIComponent(code)}/join`),
@@ -73,6 +77,12 @@ export const api = {
   chat: (code, message) =>
     post(`/api/rooms/${encodeURIComponent(code)}/chat`, { message }),
   forceEnd: (code) => post(`/api/rooms/${encodeURIComponent(code)}/force_end`),
+  kickVote: (code, userId) =>
+    post(`/api/rooms/${encodeURIComponent(code)}/kick_vote`, { user_id: userId }),
+  answerKickVote: (code, vote) =>
+    post(`/api/rooms/${encodeURIComponent(code)}/kick_vote/answer`, { vote }),
+  kick: (code, userId) =>
+    post(`/api/rooms/${encodeURIComponent(code)}/kick`, { user_id: userId }),
   ready: (code, force = false) =>
     post(`/api/rooms/${encodeURIComponent(code)}/ready`, { force }),
   rematch: (code, force = false) =>

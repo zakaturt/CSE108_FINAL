@@ -14,6 +14,7 @@ import json
 import math
 import random
 import time
+from datetime import timedelta
 
 from flask import Blueprint, jsonify, request
 
@@ -27,6 +28,7 @@ from models import (
     Match,
     MatchParticipant,
     User,
+    utcnow,
 )
 
 bp = Blueprint("api_rooms", __name__, url_prefix="/api/rooms")
@@ -50,10 +52,10 @@ EDIT_TTL_MS = 20_000
 MODE_COOP, MODE_COMP = "coop", "comp"
 MODES = (MODE_COOP, MODE_COMP)
 
-# Comp: the winner takes this rating from each loser. The host picks it.
+# Comp: the winner takes this much from each loser. The host picks it.
 MIN_STAKE, MAX_STAKE = 1, 50
 
-# A colour per teammate. The hues sit far apart on purpose.
+# One colour per player. The colours are easy to tell apart.
 PLAYER_COLORS = [
     "#ff5c8a",  # rose
     "#4ea1ff",  # blue
@@ -66,7 +68,7 @@ PLAYER_COLORS = [
 ]
 
 
-# ---- helpers ----
+# Helpers
 def now_ms():
     return int(time.time() * 1000)
 
@@ -97,7 +99,7 @@ def _chat_add(state, player, text):
     """Add one chat line and keep only the newest lines."""
     state.setdefault("chat", [])
     stamp = now_ms()
-    # One line per second keeps a paste loop from filling the list.
+    # One line per second stops a paste loop from filling the list.
     player["last_chat_at"] = stamp
     state["chat"].append(
         {
@@ -313,7 +315,7 @@ def _payload(state, viewer=None):
     payload["seconds_left"] = _seconds_left(payload, at)
     payload["viewer_id"] = getattr(viewer, "id", None)
 
-    # Hints show after the run. Old rooms saved one in the round. Drop it.
+    # Hints show after the run. Old rooms saved one in the round, so drop it.
     round_data = payload.get("current_round_data")
     if round_data:
         round_data.pop("hint", None)
@@ -336,6 +338,10 @@ def _payload(state, viewer=None):
     payload.setdefault("code_runs", [])
     payload.setdefault("comp", None)
     payload.setdefault("chat", [])
+    # Old rooms are visible in the open list.
+    payload.setdefault("private", False)
+    payload.setdefault("kick_vote", None)
+    payload.setdefault("kicked", [])
 
     # Comp: each player edits a private buffer. Send the viewer their own.
     if payload.get("mode") == MODE_COMP:
@@ -349,10 +355,10 @@ def _payload(state, viewer=None):
         payload["round_solved"] = bool(mine.get("solved"))
         payload["team_passed"] = int(mine.get("passed") or 0)
         payload["team_total"] = int(mine.get("total") or 0)
-        # Comp: hide other players' edits.
+        # Comp: other players' edits stay private.
         payload["edits"] = []
 
-    # The colour map must cover the text. Repair old rooms.
+    # The colour map must cover the text. Fix old rooms.
     code_text = payload.get("shared_code") or ""
     runs = payload["code_runs"]
     covered = (
@@ -367,12 +373,34 @@ def _payload(state, viewer=None):
             else []
         )
 
-    # Give every name its own colour from today's palette.
     seen_colors = []
     for player in payload.get("players") or []:
         if player.get("color") not in PLAYER_COLORS or player["color"] in seen_colors:
             player["color"] = _color_for(player.get("username"), seen_colors)
         seen_colors.append(player["color"])
+
+    # A vote shows the counts, not the names.
+    vote = payload["kick_vote"]
+    if vote:
+        votes = vote.get("votes") or {}
+        others = [
+            player
+            for player in payload.get("players") or []
+            if player["user_id"] != vote.get("target_id")
+        ]
+        viewer = payload.get("viewer_id")
+        payload["kick_vote"] = {
+            "target_id": vote.get("target_id"),
+            "target": vote.get("target"),
+            "by": vote.get("by"),
+            "yes": sum(1 for value in votes.values() if value),
+            "no": sum(1 for value in votes.values() if not value),
+            "need": max(1, len(others) // 2 + 1),
+            "my_vote": votes.get(str(viewer)),
+            "can_vote": bool(viewer)
+            and viewer != vote.get("target_id")
+            and _find_player(payload, viewer) is not None,
+        }
 
     colors = {p["username"]: p["color"] for p in payload.get("players") or []}
     edits = []
@@ -388,7 +416,6 @@ def _payload(state, viewer=None):
             )
     payload["edits"] = edits
 
-    # Only recent keystrokes count as typing.
     typists = []
     for name, info in (payload.get("typists") or {}).items():
         stamp = int(info.get("at") or 0)
@@ -423,7 +450,7 @@ def _reconcile(state):
     return False
 
 
-# ---- rounds ----
+# Rounds
 def _draw_challenges(count, exclude=()):
     """Random approved bug ids. Reuse the pool when rounds exceed it."""
     rows = BugChallenge.query.filter(BugChallenge.status == STATUS_APPROVED).all()
@@ -444,6 +471,7 @@ def _round_data(round_number, challenge_id, started_at, ends_at):
         "challenge": data,
         "challenge_id": data["id"] if data else None,
         "title": data["title"] if data else "No challenge available",
+        "language": data["language"] if data else "js",
         "prompt": data["prompt"] if data else "Run the seeder to load challenges.",
         "buggy_code": data["buggy_code"] if data else "",
         "fn_name": data["fn_name"] if data else "",
@@ -625,6 +653,55 @@ def _settle_stake(state):
     return host_pick or int(state.get("stake") or COMP_STAKE)
 
 
+def _kick_majority(state, target_id):
+    """How many yes votes remove the target: a majority of the others."""
+    others = [player for player in state["players"] if player["user_id"] != target_id]
+    return max(1, len(others) // 2 + 1)
+
+
+def _kick_out(state, target_id, how):
+    """Take one player out of the room. Returns that player, or None."""
+    target = _find_player(state, target_id)
+    if not target:
+        return None
+
+    state["players"] = [
+        player for player in state["players"] if player["user_id"] != target_id
+    ]
+    (state.get("codes") or {}).pop(str(target_id), None)
+    state["ready_for_next"] = [
+        key for key in state.get("ready_for_next") or [] if key != target_id
+    ]
+    state.setdefault("kicked", []).append(target_id)
+    state["kick_vote"] = None
+    _feed(state, "kick", f"{target['username']} {how}")
+    return target
+
+
+def _settle_kick_vote(state):
+    """Close the vote when the yes count wins or the no count blocks it."""
+    vote = state.get("kick_vote")
+    if not vote:
+        return
+
+    target_id = vote.get("target_id")
+    others = [player for player in state["players"] if player["user_id"] != target_id]
+    if not others:
+        state["kick_vote"] = None
+        return
+
+    votes = vote.get("votes") or {}
+    yes = sum(1 for value in votes.values() if value)
+    no = sum(1 for value in votes.values() if not value)
+    need = _kick_majority(state, target_id)
+
+    if yes >= need:
+        _kick_out(state, target_id, "was voted out of the room")
+    elif no > len(others) - need:
+        state["kick_vote"] = None
+        _feed(state, "kick", f"The vote on {vote.get('target')} did not pass")
+
+
 def _comp_purse(ordered, users, stake):
     """Winner takes the stake from every other player. A tie moves nothing."""
     rows = [player for player in ordered if player["user_id"] in users]
@@ -715,7 +792,6 @@ def _finish_match(state):
             if won:
                 _award(player, "Team Fix")
 
-        # Badges for the match history.
         if elo_after > user.peak_elo:
             _award(player, "New Peak ELO")
 
@@ -808,7 +884,7 @@ def _finish_match(state):
     )
 
 
-# ---- endpoints ----
+# Endpoints
 @bp.post("")
 @login_required
 def create_room(user):
@@ -839,11 +915,15 @@ def create_room(user):
             error=f"Pick between {MIN_SECONDS} and {MAX_SECONDS} seconds per round"
         ), 400
 
+    # A private room stays off the open list. The code is the only way in.
+    private = bool(data.get("private"))
+
     code = _new_code()
     state = {
         "room_code": code,
         "host_id": user.id,
         "mode": mode,
+        "private": private,
         "stake": stake,
         # Each player's stake pick. The host starts with their own.
         "stake_votes": {str(user.id): stake} if mode == MODE_COMP else {},
@@ -865,7 +945,7 @@ def create_room(user):
         "chat": [],
         "match_id": None,
         "created_at": now_ms(),
-        # Shared editor and team progress for this bug.
+        # The shared editor and the team score.
         "shared_code": "",
         "code_rev": 0,
         "code_by": None,
@@ -881,8 +961,17 @@ def create_room(user):
         # Comp mode keeps one private buffer per player here.
         "codes": {},
         "comp": None,
+        # The open vote to remove a player, and the ids already removed.
+        "kick_vote": None,
+        "kicked": [],
     }
-    _feed(state, "join", f"{user.username} opened room {code}")
+    _feed(
+        state,
+        "join",
+        f"{user.username} opened a hidden room"
+        if private
+        else f"{user.username} opened room {code}",
+    )
 
     room = ActiveRoom(room_code=code)
     room.set_state(state)
@@ -901,6 +990,9 @@ def join_room(user, code):
     state = room.state()
     _reconcile(state)
 
+    if user.id in (state.get("kicked") or []):
+        return jsonify(error="The host removed you from this room"), 403
+
     player = _find_player(state, user.id)
     if player:
         # Rejoin mid-round: keep their work, refresh the rating facts.
@@ -910,18 +1002,34 @@ def join_room(user, code):
         player["provisional"] = is_provisional(user.games_played)
         player["games_played"] = user.games_played
     else:
-        if state["status"] != "waiting":
-            return jsonify(error="That match already started"), 409
+        # A running room and a finished room both take new players.
         if len(state["players"]) >= MAX_PLAYERS:
             return jsonify(error=f"Rooms hold at most {MAX_PLAYERS} players"), 409
         state["players"].append(
             _new_player(user, _next_color(state, user.username))
         )
+        # A late player gets the same buggy code in comp mode.
+        if state["status"] == "playing" and _is_comp(state):
+            round_data = state.get("current_round_data") or {}
+            code_text = round_data.get("buggy_code") or ""
+            state.setdefault("codes", {})[str(user.id)] = {
+                "code": code_text,
+                "runs": (
+                    [{"username": None, "length": len(code_text)}]
+                    if code_text
+                    else []
+                ),
+                "rev": 0,
+                "by": None,
+                "at": None,
+            }
         _feed(
             state,
             "join",
             f"{user.username} joined the "
-            + ("match" if _is_comp(state) else "team"),
+            + ("match" if _is_comp(state) else "team")
+            + (" mid-run" if state["status"] == "playing" else "")
+            + (" after the match" if state["status"] == "finished" else ""),
         )
 
     _save(room, state)
@@ -952,7 +1060,6 @@ def send_chat(user, code):
     if len(text) > MAX_CHAT_CHARS:
         return jsonify(error=f"Keep messages under {MAX_CHAT_CHARS} characters"), 400
 
-    # Refuse a burst of lines from one player.
     since = now_ms() - int(player.get("last_chat_at") or 0)
     if since < CHAT_COOLDOWN_MS:
         return jsonify(error="Wait a second, then send again"), 429
@@ -972,6 +1079,8 @@ def get_room(user, code):
     state = room.state()
     if _reconcile(state):
         _save(room, state)
+    if not _find_player(state, user.id):
+        return jsonify(error="You are not in this room"), 403
     return jsonify(_payload(state, user))
 
 
@@ -1078,7 +1187,6 @@ def report_progress(user, code):
     player["total"] = total
 
     if _is_comp(state):
-        # Comp: keep each player's own count.
         if fixed != before_pass:
             _feed(state, "progress", f"{player['username']} is at {fixed}/{total} tests")
     else:
@@ -1198,6 +1306,115 @@ def force_end_round(user, code):
         return jsonify(error="No bug is running"), 409
 
     _close_round(state, "forced")
+    _save(room, state)
+    return jsonify(_payload(state, user))
+
+
+@bp.post("/<code>/kick_vote")
+@login_required
+def start_kick_vote(user, code):
+    """Any player: ask the room whether one player should go."""
+    room = _load(code)
+    if not room:
+        return jsonify(error="That room code does not exist"), 404
+
+    state = room.state()
+    _reconcile(state)
+    if not _find_player(state, user.id):
+        return jsonify(error="You are not in this room"), 403
+    if state.get("kick_vote"):
+        return jsonify(error="A vote is already open"), 409
+
+    data = request.get_json(silent=True) or {}
+    try:
+        target_id = int(data.get("user_id"))
+    except (TypeError, ValueError):
+        return jsonify(error="Pick a player"), 400
+
+    target = _find_player(state, target_id)
+    if not target:
+        return jsonify(error="That player is not in the room"), 404
+    if target_id == user.id:
+        return jsonify(error="You cannot start a vote on yourself"), 409
+    if target_id == state["host_id"]:
+        return jsonify(error="The host cannot be removed"), 409
+    # The target cannot vote, so two other players must be able to say yes.
+    if len(state["players"]) < 3:
+        return jsonify(
+            error="A vote needs three players in the room. The host can remove a player now"
+        ), 409
+
+    # The player who starts the vote counts as one yes.
+    state["kick_vote"] = {
+        "target_id": target_id,
+        "target": target["username"],
+        "by": user.username,
+        "votes": {str(user.id): True},
+    }
+    _feed(
+        state,
+        "kick",
+        f"{user.username} started a vote to remove {target['username']}",
+    )
+    _settle_kick_vote(state)
+
+    _save(room, state)
+    return jsonify(_payload(state, user))
+
+
+@bp.post("/<code>/kick_vote/answer")
+@login_required
+def answer_kick_vote(user, code):
+    """One player says yes or no to the open vote."""
+    room = _load(code)
+    if not room:
+        return jsonify(error="That room code does not exist"), 404
+
+    state = room.state()
+    _reconcile(state)
+    player = _find_player(state, user.id)
+    if not player:
+        return jsonify(error="You are not in this room"), 403
+
+    vote = state.get("kick_vote")
+    if not vote:
+        return jsonify(error="No vote is open"), 409
+    if user.id == vote.get("target_id"):
+        return jsonify(error="You cannot vote on your own removal"), 403
+
+    value = bool((request.get_json(silent=True) or {}).get("vote"))
+    vote.setdefault("votes", {})[str(user.id)] = value
+    _settle_kick_vote(state)
+
+    _save(room, state)
+    return jsonify(_payload(state, user))
+
+
+@bp.post("/<code>/kick")
+@login_required
+def kick_player(user, code):
+    """Host or admin: remove one player now, with no vote."""
+    room = _load(code)
+    if not room:
+        return jsonify(error="That room code does not exist"), 404
+
+    state = room.state()
+    _reconcile(state)
+    if state["host_id"] != user.id and not user.is_admin:
+        return jsonify(error="Only the host or an admin can remove a player"), 403
+
+    data = request.get_json(silent=True) or {}
+    try:
+        target_id = int(data.get("user_id"))
+    except (TypeError, ValueError):
+        return jsonify(error="Pick a player"), 400
+
+    if target_id == state["host_id"]:
+        return jsonify(error="The host cannot be removed"), 409
+    how = "was removed by the host" if state["host_id"] == user.id else "was removed by an admin"
+    if not _kick_out(state, target_id, how):
+        return jsonify(error="That player is not in the room"), 404
+
     _save(room, state)
     return jsonify(_payload(state, user))
 
@@ -1431,10 +1648,15 @@ def rematch(user, code):
 def list_open_rooms(user):
     """Small lobby convenience: rooms that are still accepting players."""
     rooms = ActiveRoom.query.order_by(ActiveRoom.updated_at.desc()).limit(30).all()
+    # A running room that nobody touched for a while is dead. Leave it out.
+    stale_before = utcnow() - timedelta(minutes=15)
     open_rooms = []
     for room in rooms:
         state = room.state()
-        if state.get("status") != "waiting":
+        # Waiting and running rooms both take players.
+        if state.get("status") not in ("waiting", "playing") or state.get("private"):
+            continue
+        if state.get("status") == "playing" and room.updated_at < stale_before:
             continue
         open_rooms.append(
             {
@@ -1451,6 +1673,7 @@ def list_open_rooms(user):
                 "rounds": state.get("rounds"),
                 "round_seconds": state.get("round_seconds"),
                 "mode": state.get("mode") or MODE_COOP,
+                "status": state.get("status"),
             }
         )
     return jsonify(open_rooms[:10])

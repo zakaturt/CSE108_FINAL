@@ -63,13 +63,21 @@ class User(db.Model):
         }
 
 
+# The pool holds bugs in both languages. Each bug is one language.
+LANG_JS = "js"
+LANG_PY = "py"
+LANGUAGES = (LANG_JS, LANG_PY)
+
+
 class BugChallenge(db.Model):
-    """One broken JavaScript function and the tests that prove it works."""
+    """One broken function, in JavaScript or Python, and its tests."""
 
     __tablename__ = "bug_challenges"
 
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(120), unique=True, nullable=False)
+    # "js" or "py". Old rows load as JavaScript.
+    language = db.Column(db.String(4), nullable=False, default=LANG_JS)
     prompt = db.Column(db.Text, nullable=False)
     # A nudge, not the fix. Shown after the run.
     hint = db.Column(db.Text, nullable=False, default="")
@@ -97,6 +105,7 @@ class BugChallenge(db.Model):
             "id": self.id,
             "title": self.title,
             "prompt": self.prompt,
+            "language": self.language or LANG_JS,
             "buggy_code": self.buggy_code,
             "fn_name": self.fn_name,
             "test_cases": self.test_cases,

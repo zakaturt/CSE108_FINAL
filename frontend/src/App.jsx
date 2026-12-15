@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ThemeProvider } from "@mui/material/styles";
 import { AuthProvider, useAuth } from "./auth.jsx";
 import theme from "./theme.js";
@@ -11,6 +11,23 @@ import Login from "./pages/Login.jsx";
 import Profile from "./pages/Profile.jsx";
 import Register from "./pages/Register.jsx";
 import Review from "./pages/Review.jsx";
+import { useTitle } from "./utils/useTitle.js";
+
+const APP = "Co'de'Bugging";
+
+/** The tab title for every page except the room, which sets its own. */
+function titleFor(pathname) {
+  if (pathname === "/") return `Lobby · ${APP}`;
+  if (pathname === "/login") return `Log in · ${APP}`;
+  if (pathname === "/register") return `Sign up · ${APP}`;
+  if (pathname === "/leaderboard") return `Leaderboard · ${APP}`;
+  if (pathname === "/review") return `Review queue · ${APP}`;
+  if (pathname === "/create") return `New bug · ${APP}`;
+  if (pathname.startsWith("/u/")) {
+    return `${decodeURIComponent(pathname.slice(3))} · ${APP}`;
+  }
+  return "";
+}
 
 function Protected({ children }) {
   const { user } = useAuth();
@@ -19,6 +36,8 @@ function Protected({ children }) {
 
 function Shell() {
   const { ready } = useAuth();
+  const { pathname } = useLocation();
+  useTitle(titleFor(pathname));
   if (!ready) {
     return <div className="boot">Warming up the arena…</div>;
   }

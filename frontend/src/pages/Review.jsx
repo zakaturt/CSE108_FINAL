@@ -128,6 +128,11 @@ export default function Review() {
                 <Chip
                   size="small"
                   variant="outlined"
+                  label={bug.language === "py" ? "Python" : "JavaScript"}
+                />
+                <Chip
+                  size="small"
+                  variant="outlined"
                   color={DIFFICULTY_COLOR[bug.difficulty] || "default"}
                   label={bug.difficulty}
                   sx={{ textTransform: "capitalize" }}
