@@ -1,10 +1,14 @@
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link as RouterLink, Navigate, useNavigate } from "react-router-dom";
 import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Link from "@mui/material/Link";
 import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import PersonAddIcon from "@mui/icons-material/PersonAdd";
 import { useAuth } from "../auth.jsx";
+import { Panel } from "../ui.jsx";
 
 export default function Register() {
   const { user, signUp } = useAuth();
@@ -36,10 +40,25 @@ export default function Register() {
   }
 
   return (
-    <main className="auth-page">
-      <form className="card auth-card" onSubmit={handleSubmit}>
-        <h1>Create account</h1>
-        <p className="muted">You start at 0 Elo. Each bug your team fixes adds 1 point.</p>
+    <Box
+      component="main"
+      sx={{ display: "flex", justifyContent: "center", px: 2, py: { xs: 4, sm: 7.5 } }}
+    >
+      <Panel
+        component="form"
+        onSubmit={handleSubmit}
+        sx={{
+          width: "100%",
+          maxWidth: 420,
+          display: "flex",
+          flexDirection: "column",
+          gap: 1.75,
+        }}
+      >
+        <Typography variant="h1">Create account</Typography>
+        <Typography variant="body2" color="text.secondary">
+          You start at 0 Elo. Each bug your team fixes adds 1 point.
+        </Typography>
 
         <TextField
           label="Username"
@@ -75,10 +94,13 @@ export default function Register() {
           {busy ? "Creating…" : "Create account"}
         </Button>
 
-        <p className="muted small">
-          Already playing? <Link to="/login">Sign in</Link>
-        </p>
-      </form>
-    </main>
+        <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center", fontSize: 13 }}>
+          Already playing?{" "}
+          <Link component={RouterLink} to="/login" underline="hover">
+            Sign in
+          </Link>
+        </Typography>
+      </Panel>
+    </Box>
   );
 }

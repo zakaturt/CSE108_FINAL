@@ -1,12 +1,11 @@
-"""HTTP gate for the co-op room engine.
+"""HTTP tests for the room engine.
 
 Start the server first (python backend/app.py), then run:
 
     python backend/tests/integration_rooms.py
 
-Two authenticated users share one editor over the REST API only. The script
-checks the shared buffer, the typing heartbeat, the team round close, the team
-rating, persisted rows, the rematch reset and lazy time expansion.
+Two signed-in users share one editor over the REST API. The script checks the
+shared buffer, typing heartbeat, round close, rating, saved rows and rematch.
 """
 
 import json
@@ -395,7 +394,7 @@ def main():
         "rematch opens a fresh shared editor",
     )
 
-    # A 1-bug run that is fixed adds 1 for every teammate.
+    # A fixed 1-bug run adds 1 for each teammate.
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute("update users set elo = 1400 where username = ?", (USER_B,))
         conn.commit()
@@ -426,7 +425,7 @@ def main():
     after_clean = db_user(USER_A)
     check(after_clean["wins"] == 1 and after_clean["current_streak"] == 1, "a full run counts as a team win")
 
-    # The host can end a bug early. A forced end with no fix costs 1.
+    # Forced end with no fix costs 1.
     forced_room = a.post(
         f"{BASE}/api/rooms", json={"rounds": 1, "round_seconds": 40}
     ).json()
@@ -459,7 +458,7 @@ def main():
         "force end needs a running bug",
     )
 
-    # No timer thread: move the end time into the past.
+    # No timer thread, so move the end time back.
     fresh = a.post(f"{BASE}/api/rooms", json={"rounds": 2, "round_seconds": 30}).json()
     code2 = fresh["room_code"]
     a.post(f"{BASE}/api/rooms/{code2}/start")
@@ -475,7 +474,7 @@ def main():
         "host force continues to the next bug",
     )
 
-    # Comp: private copies. The winner takes rating from the rest.
+    # Comp: one copy per player. The winner takes rating from the rest.
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute("update users set elo = 1000 where username = ?", (USER_A,))
         conn.execute("update users set elo = 1000 where username = ?", (USER_B,))
@@ -617,7 +616,7 @@ def main():
         "comp history names the mode and the winner",
     )
 
-    # Comp draw: nobody fixes the bug, so no rating moves.
+    # Comp draw: no rating change.
     draw_room = a.post(
         f"{BASE}/api/rooms", json={"rounds": 1, "round_seconds": 40, "mode": "comp"}
     ).json()

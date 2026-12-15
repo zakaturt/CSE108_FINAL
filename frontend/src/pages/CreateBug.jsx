@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link as RouterLink } from "react-router-dom";
 import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import MenuItem from "@mui/material/MenuItem";
+import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
 import SaveIcon from "@mui/icons-material/Save";
@@ -11,10 +14,11 @@ import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import { api } from "../api.js";
 import { runBugTests } from "../utils/runBugTests.js";
 import { runPyBugTests } from "../utils/runPyTests.js";
+import { COLORS, MONO_FONT, Page, Panel, Tag } from "../ui.jsx";
 
 const BLANK_CASE = { args: "[[2, 5, 3]]", expected: "10" };
 
-// Starter code per language, so the right shape is on screen from the start.
+// Starter code for each language.
 const TEMPLATE = {
   js: "function myBug(x) {\n  return x;\n}\n",
   py: "def my_bug(x):\n    return x\n",
@@ -26,7 +30,7 @@ const STATUS_COPY = {
   rejected: "Rejected",
 };
 
-const MONO = { fontFamily: "ui-monospace, monospace" };
+const MONO = { fontFamily: MONO_FONT };
 
 export default function CreateBug() {
   const [form, setForm] = useState({
@@ -56,7 +60,7 @@ export default function CreateBug() {
     };
   }, []);
 
-  // Replace the starter code only while it is still the starter code.
+  // Swap the template only if the user has not edited it.
   function changeLanguage(language) {
     const untouched = form.buggy_code === TEMPLATE[form.language];
     setForm({
@@ -136,15 +140,22 @@ export default function CreateBug() {
   }
 
   return (
-    <main className="page">
-      <h1>Add a bug challenge</h1>
-      <p className="muted">
-        Write a function in JavaScript or Python with one real bug, then list the calls that expose
-        it. Everything runs in the browser, so no test code reaches the server. Submissions go to the
-        review queue — an admin approves them before they can appear in a match.
-      </p>
+    <Page sx={{ maxWidth: 980 }}>
+      <Box>
+        <Typography variant="h1">Add a bug challenge</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+          Write a function in JavaScript or Python with one real bug, then list the calls that
+          expose it. Everything runs in the browser, so no test code reaches the server.
+          Submissions go to the review queue — an admin approves them before they can appear in a
+          match.
+        </Typography>
+      </Box>
 
-      <form className="card form-grid" onSubmit={handleSubmit}>
+      <Panel
+        component="form"
+        onSubmit={handleSubmit}
+        sx={{ display: "flex", flexDirection: "column", gap: 1.75 }}
+      >
         <TextField
           label="Title"
           value={form.title}
@@ -153,7 +164,13 @@ export default function CreateBug() {
           required
         />
 
-        <div className="row-3">
+        <Box
+          sx={{
+            display: "grid",
+            gap: 1.5,
+            gridTemplateColumns: { xs: "1fr", sm: "2fr 1fr 1fr" },
+          }}
+        >
           <TextField
             label="Function name"
             value={form.fn_name}
@@ -180,7 +197,7 @@ export default function CreateBug() {
             <MenuItem value="medium">medium</MenuItem>
             <MenuItem value="hard">hard</MenuItem>
           </TextField>
-        </div>
+        </Box>
 
         <TextField
           label="Prompt (describe the symptom, not the fix)"
@@ -212,10 +229,44 @@ export default function CreateBug() {
           slotProps={{ input: { sx: MONO } }}
         />
 
-        <fieldset className="cases">
-          <legend>Test cases</legend>
+        <Box
+          component="fieldset"
+          sx={{
+            m: 0,
+            p: 1.75,
+            pt: 1,
+            border: "1px solid",
+            borderColor: "divider",
+            borderRadius: 2.5,
+            display: "flex",
+            flexDirection: "column",
+            gap: 1.25,
+            minWidth: 0,
+          }}
+        >
+          <Box
+            component="legend"
+            sx={{
+              px: 0.75,
+              fontSize: 11,
+              fontWeight: 700,
+              color: "text.secondary",
+              textTransform: "uppercase",
+              letterSpacing: "0.06em",
+            }}
+          >
+            Test cases
+          </Box>
           {cases.map((row, index) => (
-            <div className="case-row" key={index}>
+            <Box
+              key={index}
+              sx={{
+                display: "grid",
+                gap: 1.25,
+                alignItems: "end",
+                gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr auto" },
+              }}
+            >
               <TextField
                 label="args (JSON list)"
                 value={row.args}
@@ -238,23 +289,23 @@ export default function CreateBug() {
               >
                 Remove
               </Button>
-            </div>
+            </Box>
           ))}
           <Button
             variant="outlined"
             size="small"
             startIcon={<AddIcon />}
-            sx={{ justifySelf: "start" }}
+            sx={{ alignSelf: "flex-start" }}
             onClick={() => setCases((rows) => [...rows, { args: "[]", expected: "null" }])}
           >
             Add case
           </Button>
-        </fieldset>
+        </Box>
 
         {error ? <Alert severity="error">{error}</Alert> : null}
         {notice ? <Alert severity="info">{notice}</Alert> : null}
 
-        <div className="form-actions">
+        <Stack direction="row" spacing={1.25} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
           <Button type="submit" variant="contained" startIcon={<SaveIcon />} disabled={busy}>
             {busy ? "Saving…" : "Submit for review"}
           </Button>
@@ -266,32 +317,67 @@ export default function CreateBug() {
           >
             {checking ? "Checking…" : "Check the bug locally"}
           </Button>
-          <Button component={Link} to="/">
+          <Button component={RouterLink} to="/">
             Back to lobby
           </Button>
-        </div>
-      </form>
+        </Stack>
+      </Panel>
 
-      <section className="card">
-        <h2>Your submissions</h2>
+      <Panel>
+        <Typography variant="h2" sx={{ mb: 1.5 }}>
+          Your submissions
+        </Typography>
         {mine.length === 0 ? (
-          <p className="muted small">Nothing submitted yet. Your bugs show up here with their status.</p>
+          <Typography variant="body2" color="text.secondary">
+            Nothing submitted yet. Your bugs show up here with their status.
+          </Typography>
         ) : (
-          <ul className="submission-list">
+          <Box
+            component="ul"
+            sx={{
+              listStyle: "none",
+              m: 0,
+              p: 0,
+              display: "grid",
+              gap: 1,
+            }}
+          >
             {mine.map((bug) => (
-              <li key={bug.id}>
-                <span>
+              <Box
+                component="li"
+                key={bug.id}
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 1.5,
+                  px: 1.5,
+                  py: 1,
+                  border: "1px solid",
+                  borderColor: "divider",
+                  borderRadius: 2.5,
+                  bgcolor: COLORS.panel2,
+                  fontSize: 14,
+                }}
+              >
+                <Box component="span">
                   {bug.title}{" "}
-                  <span className="muted small">
+                  <Box component="span" sx={{ color: "text.secondary", fontSize: 12.5 }}>
                     · {bug.fn_name} · {bug.language === "py" ? "Python" : "JavaScript"}
-                  </span>
-                </span>
-                <span className={`pill ${bug.status}`}>{STATUS_COPY[bug.status] || bug.status}</span>
-              </li>
+                  </Box>
+                </Box>
+                <Tag
+                  tone={
+                    bug.status === "approved" ? "good" : bug.status === "rejected" ? "bad" : "warn"
+                  }
+                >
+                  {STATUS_COPY[bug.status] || bug.status}
+                </Tag>
+              </Box>
             ))}
-          </ul>
+          </Box>
         )}
-      </section>
-    </main>
+      </Panel>
+    </Page>
   );
 }

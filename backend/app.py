@@ -1,8 +1,7 @@
-"""Co'de'Bugging — co-op JavaScript debugging rooms.
+"""Co'de'Bugging server.
 
-PythonAnywhere has no WebSockets and no timer threads. Room state stays in the
-database, and each request checks the clock. Flask also serves the built React
-app, so the client and the API share one origin and the login cookie works.
+Room state lives in the database, so each request checks the clock and no
+background threads are needed. Flask also serves the built React app.
 """
 
 import os
@@ -14,7 +13,7 @@ BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 PROJECT_DIR = os.path.dirname(BASE_DIR)
 DIST_DIR = os.path.join(PROJECT_DIR, "frontend", "dist")
 
-# Only for local testing. A public site must set its own key.
+# Local default only. Set a real key in production.
 DEFAULT_SECRET_KEY = "dev-only-change-me"
 
 load_dotenv(os.path.join(BASE_DIR, ".env"))
@@ -34,18 +33,18 @@ from routes import register_blueprints  # noqa: E402
 
 
 def database_uri():
-    """Full SQLite path, so the working directory does not matter."""
+    """Return the database URL. The SQLite path is absolute."""
     url = (os.environ.get("DATABASE_URL") or "").strip()
     if not url:
         return "sqlite:///" + os.path.join(BASE_DIR, "codebug.db")
-    # Hosts send mysql:// links. Add the driver name.
+    # SQLAlchemy needs a driver name in mysql:// links.
     if url.startswith("mysql://"):
         url = "mysql+pymysql://" + url[len("mysql://"):]
     return url
 
 
 def ensure_schema():
-    """Add the columns create_all skips, so old databases still work."""
+    """Add missing columns to old databases."""
     from sqlalchemy import inspect as sa_inspect, text
 
     columns = {column["name"] for column in sa_inspect(db.engine).get_columns("bug_challenges")}
@@ -64,7 +63,7 @@ def ensure_schema():
         )
         db.session.commit()
 
-    # The pool started with JavaScript only, so old rows are JavaScript.
+    # Old rows were all JavaScript.
     if "language" not in columns:
         db.session.execute(
             text(
@@ -81,7 +80,7 @@ def ensure_schema():
         db.session.execute(
             text("ALTER TABLE matches ADD COLUMN mode VARCHAR(8) NOT NULL DEFAULT 'coop'")
         )
-        # Old comp rows are the ones with one winner.
+        # Old comp matches have a winner.
         db.session.execute(
             text("UPDATE matches SET mode = 'comp' WHERE winner_id IS NOT NULL")
         )
@@ -89,7 +88,7 @@ def ensure_schema():
 
 
 def register_admin(app):
-    """Admin pages behind the same login. Password hashes stay hidden."""
+    """Admin pages, protected by the same login."""
     from flask import flash
     from flask_admin import Admin, AdminIndexView, expose
     from flask_admin.actions import action
@@ -121,7 +120,7 @@ def register_admin(app):
         form_excluded_columns = ["password_hash", "created_at"]
         column_searchable_list = ["username"]
         column_default_sort = ("elo", True)
-        # Sign-up makes the password hash. No new users here.
+        # Users sign up on the site, not here.
         can_create = False
 
     class ChallengeView(SecureModelView):
@@ -173,7 +172,7 @@ def register_admin(app):
         column_default_sort = ("id", True)
 
     class RoomView(SecureModelView):
-        # The room engine writes this. View only.
+        # Read-only: the room engine writes these rows.
         can_create = False
         can_edit = False
         column_searchable_list = ["room_code"]
@@ -222,7 +221,7 @@ def register_spa(app):
 def create_app():
     app = Flask(__name__, static_folder=None)
 
-    # A site on HTTPS must not keep the test key: anyone could forge a cookie.
+    # Keep the test key off HTTPS; anyone could forge a cookie.
     if (
         os.environ.get("SECRET_KEY", DEFAULT_SECRET_KEY) == DEFAULT_SECRET_KEY
         and os.environ.get("COOKIE_SECURE", "0") == "1"
@@ -243,7 +242,7 @@ def create_app():
 
     db.init_app(app)
 
-    # Only the Vite dev server (:5173) calls from another origin.
+    # The Vite dev server (:5173) calls from another origin.
     origins = [
         origin.strip()
         for origin in (os.environ.get("CORS_ORIGINS") or "http://localhost:5173").split(",")

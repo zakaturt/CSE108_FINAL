@@ -1,17 +1,19 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link as RouterLink } from "react-router-dom";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
-import CircularProgress from "@mui/material/CircularProgress";
+import Link from "@mui/material/Link";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import TierBadge, { TIER_ORDER, TIER_RANGE } from "../components/TierBadge.jsx";
+import { Loading, Page, Panel } from "../ui.jsx";
 
 function countByTier(rows) {
   const counts = {};
@@ -40,18 +42,22 @@ export default function Leaderboard() {
   const counts = countByTier(rows);
 
   return (
-    <main className="page">
-      <h1>Leaderboard</h1>
-      <p className="muted">
-        Top 25 by rating. Each bug the team fixes adds 1 rating point, and each bug it misses takes 1
-        away.
-      </p>
+    <Page>
+      <Box>
+        <Typography variant="h1">Leaderboard</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+          Top 25 by rating. Each bug the team fixes adds 1 rating point, and each bug it misses
+          takes 1 away.
+        </Typography>
+      </Box>
 
       {error ? <Alert severity="error">{error}</Alert> : null}
 
-      <section className="card">
-        <h2>Tiers</h2>
-        <p className="muted small">Rating bands, highest first. Counts come from this leaderboard.</p>
+      <Panel>
+        <Typography variant="h2">Tiers</Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+          Rating bands, highest first. Counts come from this leaderboard.
+        </Typography>
         <Box
           sx={{
             display: "grid",
@@ -73,7 +79,7 @@ export default function Leaderboard() {
                   justifyItems: "start",
                   border: "1px solid",
                   borderColor: mine ? "primary.main" : "divider",
-                  borderRadius: 2,
+                  borderRadius: 2.5,
                   bgcolor: "rgba(23, 33, 56, 0.5)",
                 }}
               >
@@ -86,60 +92,67 @@ export default function Leaderboard() {
             );
           })}
         </Box>
-      </section>
+      </Panel>
 
       {!rows ? (
-        <Box sx={{ display: "flex", gap: 1.5, alignItems: "center", color: "text.secondary" }}>
-          <CircularProgress size={18} />
-          <Typography variant="body2">Loading…</Typography>
-        </Box>
+        <Loading>Loading…</Loading>
       ) : (
-        <section className="card">
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell>#</TableCell>
-                <TableCell>Player</TableCell>
-                <TableCell>Tier</TableCell>
-                <TableCell align="right">ELO</TableCell>
-                <TableCell align="right">Peak</TableCell>
-                <TableCell align="right">Full fixes</TableCell>
-                <TableCell align="right">Streak</TableCell>
-                <TableCell align="right">Games</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {rows.map((row) => {
-                const mine = user && user.id === row.id;
-                return (
-                  <TableRow key={row.id} hover selected={mine}>
-                    <TableCell>{row.rank}</TableCell>
-                    <TableCell>
-                      <Link to={`/u/${row.username}`}>{row.username}</Link>
-                    </TableCell>
-                    <TableCell>
-                      <TierBadge tier={row.tier} />
-                    </TableCell>
-                    <TableCell align="right">{row.elo}</TableCell>
-                    <TableCell align="right" sx={{ color: "text.secondary" }}>
-                      {row.peak_elo}
-                    </TableCell>
-                    <TableCell align="right">{row.win_rate}%</TableCell>
-                    <TableCell align="right">
-                      {row.current_streak}
-                      {row.current_streak >= 3 ? " 🔥" : ""}
-                    </TableCell>
-                    <TableCell align="right" sx={{ color: "text.secondary" }}>
-                      {row.games_played}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-          {rows.length === 0 ? <p className="muted">Nobody has played yet.</p> : null}
-        </section>
+        <Panel>
+          <TableContainer>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableCell>#</TableCell>
+                  <TableCell>Player</TableCell>
+                  <TableCell>Tier</TableCell>
+                  <TableCell align="right">ELO</TableCell>
+                  <TableCell align="right">Peak</TableCell>
+                  <TableCell align="right">Full fixes</TableCell>
+                  <TableCell align="right">Streak</TableCell>
+                  <TableCell align="right">Games</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {rows.map((row) => {
+                  const mine = user && user.id === row.id;
+                  return (
+                    <TableRow key={row.id} hover selected={mine}>
+                      <TableCell>{row.rank}</TableCell>
+                      <TableCell>
+                        <Link component={RouterLink} to={`/u/${row.username}`} underline="hover" sx={{ fontWeight: 600 }}>
+                          {row.username}
+                        </Link>
+                      </TableCell>
+                      <TableCell>
+                        <TierBadge tier={row.tier} />
+                      </TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
+                        {row.elo}
+                      </TableCell>
+                      <TableCell align="right" sx={{ color: "text.secondary" }}>
+                        {row.peak_elo}
+                      </TableCell>
+                      <TableCell align="right">{row.win_rate}%</TableCell>
+                      <TableCell align="right">
+                        {row.current_streak}
+                        {row.current_streak >= 3 ? " 🔥" : ""}
+                      </TableCell>
+                      <TableCell align="right" sx={{ color: "text.secondary" }}>
+                        {row.games_played}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TableContainer>
+          {rows.length === 0 ? (
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+              Nobody has played yet.
+            </Typography>
+          ) : null}
+        </Panel>
       )}
-    </main>
+    </Page>
   );
 }

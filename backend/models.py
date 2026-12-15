@@ -1,7 +1,4 @@
-"""Database models.
-
-Times are UTC without a zone. iso() adds "Z" for the browser.
-"""
+"""Database models. Times are UTC; iso() adds "Z" for the browser."""
 
 import json
 from datetime import datetime, timezone
@@ -9,7 +6,7 @@ from datetime import datetime, timezone
 from extensions import db
 from elo_utils import is_provisional, tier_for
 
-# Only an admin can add a bug to the pool.
+# Only an admin can approve a bug.
 STATUS_PENDING = "pending"
 STATUS_APPROVED = "approved"
 STATUS_REJECTED = "rejected"
@@ -32,7 +29,7 @@ class User(db.Model):
     username = db.Column(db.String(20), unique=True, nullable=False, index=True)
     password_hash = db.Column(db.String(255), nullable=False)
     is_admin = db.Column(db.Boolean, nullable=False, default=False)
-    # New players start at 0. Each fixed bug adds a point.
+    # New players start at 0.
     elo = db.Column(db.Integer, nullable=False, default=0)
     peak_elo = db.Column(db.Integer, nullable=False, default=0)
     games_played = db.Column(db.Integer, nullable=False, default=0)
@@ -63,7 +60,7 @@ class User(db.Model):
         }
 
 
-# The pool holds bugs in both languages. Each bug is one language.
+# Bugs can be JavaScript or Python.
 LANG_JS = "js"
 LANG_PY = "py"
 LANGUAGES = (LANG_JS, LANG_PY)
@@ -76,17 +73,17 @@ class BugChallenge(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(120), unique=True, nullable=False)
-    # "js" or "py". Old rows load as JavaScript.
+    # "js" or "py".
     language = db.Column(db.String(4), nullable=False, default=LANG_JS)
     prompt = db.Column(db.Text, nullable=False)
-    # A nudge, not the fix. Shown after the run.
+    # Hint shown after the run.
     hint = db.Column(db.Text, nullable=False, default="")
     buggy_code = db.Column(db.Text, nullable=False)
     fn_name = db.Column(db.String(64), nullable=False)
-    # JSON: [{"args": [...], "expected": ...}]
+    # JSON list of test cases.
     test_cases_json = db.Column(db.Text, nullable=False, default="[]")
     difficulty = db.Column(db.String(8), nullable=False, default="medium")
-    # Seeded bugs start approved. Player bugs wait for an admin.
+    # Seeded bugs are approved; player bugs start pending.
     status = db.Column(db.String(10), nullable=False, default=STATUS_APPROVED)
     author_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
 
@@ -164,7 +161,7 @@ class MatchParticipant(db.Model):
 
 
 class ActiveRoom(db.Model):
-    """One room. Every worker reads the same saved state."""
+    """One room. State is saved in the database."""
 
     __tablename__ = "active_rooms"
 

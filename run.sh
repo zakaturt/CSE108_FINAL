@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Start Co'de'Bugging on http://localhost:5000.
-# Installs the dependencies on first run, then serves Flask and the built app.
+# Installs dependencies on first run, then serves Flask and the built app.
 set -euo pipefail
 cd "$(dirname "$0")"
 

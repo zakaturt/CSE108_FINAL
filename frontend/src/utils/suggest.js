@@ -1,8 +1,6 @@
 /**
  * Word suggestions for the code editor.
- *
- * The list holds the words a fix often needs, plus every name the text already
- * uses. Two letters open the list.
+ * Lists common fix words plus names already in the text. Two letters open it.
  */
 
 const JS_WORDS = [
@@ -150,11 +148,10 @@ const PY_WORDS = [
   "get",
 ];
 
-// The word right before the caret. A dot comes before it, so a member name
-// completes too.
+  // Word right before the caret, including after a dot.
 const TAIL = /[\w$]+$/;
 
-/** The word just before the caret, and where that word starts. */
+/** Word before the caret and its start index. */
 export function wordAt(text, caret) {
   const head = String(text || "").slice(0, Math.max(0, caret));
   const match = head.match(TAIL);
@@ -162,7 +159,7 @@ export function wordAt(text, caret) {
   return { prefix: match[0], start: head.length - match[0].length };
 }
 
-/** Every name the text uses, in order, once each. */
+/** Unique names used in the text. */
 function namesIn(text) {
   const seen = new Set();
   const out = [];
@@ -175,7 +172,7 @@ function namesIn(text) {
   return out;
 }
 
-/** Up to six words that start with the word before the caret, or null. */
+/** Up to six matches for the typed word, or null. */
 export function suggestFor(text, caret, language = "js", fnName = "") {
   const { prefix, start } = wordAt(text, caret);
   if (prefix.length < 2) return null;
@@ -190,7 +187,7 @@ export function suggestFor(text, caret, language = "js", fnName = "") {
     words.push(word);
   };
 
-  // Your own text first, then the name in play, then the language words.
+  // Text names first, then the function name, then keywords.
   for (const name of namesIn(text)) push(name);
   push(fnName);
   for (const word of language === "py" ? PY_WORDS : JS_WORDS) push(word);
@@ -199,7 +196,7 @@ export function suggestFor(text, caret, language = "js", fnName = "") {
   return { prefix, start, items: words };
 }
 
-/** Put the picked word in place of the typed one, and give back the caret. */
+/** Replace the typed word and return the new caret. */
 export function applySuggestion(text, start, prefix, word) {
   const head = text.slice(0, start);
   const tail = text.slice(start + prefix.length);

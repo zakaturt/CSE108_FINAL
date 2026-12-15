@@ -1,25 +1,27 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
-import CircularProgress from "@mui/material/CircularProgress";
-import Stack from "@mui/material/Stack";
+import IconButton from "@mui/material/IconButton";
 import LinearProgress from "@mui/material/LinearProgress";
+import Link from "@mui/material/Link";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Snackbar from "@mui/material/Snackbar";
+import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
-import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
+import Typography from "@mui/material/Typography";
 import BoltIcon from "@mui/icons-material/Bolt";
 import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutlineRounded";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
@@ -41,16 +43,34 @@ import { runPyBugTests } from "../utils/runPyTests.js";
 import { applySuggestion, suggestFor } from "../utils/suggest.js";
 import { useTitle } from "../utils/useTitle.js";
 import TierBadge from "../components/TierBadge.jsx";
+import {
+  CenterPanel,
+  COLORS,
+  Loading,
+  MONO_FONT,
+  Page,
+  Panel,
+  SectionTitle,
+  Swatch,
+  Tag,
+} from "../ui.jsx";
 
 const POLL_MS = 1500;
-// Send the text after this pause.
+// Wait this long before sending edits.
 const PUSH_MS = 700;
-// Do not pull a teammate's text while you type.
+// Do not pull teammate edits while typing.
 const IDLE_MS = 1300;
 
 const DIFFICULTY_COLOR = { easy: "success", medium: "warning", hard: "error" };
+const FEED_COLOR = {
+  badge: "warning.main",
+  submit: "success.main",
+  round_end: "primary.main",
+  match_end: "primary.main",
+  rematch: "secondary.main",
+};
 
-/** "line 4, col 12" for a caret index. */
+/** "line 4, col 12" for a text position. */
 function cursorLabel(text, index) {
   if (typeof index !== "number") return "";
   const head = String(text || "").slice(0, Math.max(0, index));
@@ -58,7 +78,7 @@ function cursorLabel(text, index) {
   return `line ${lines.length}, col ${lines[lines.length - 1].length + 1}`;
 }
 
-/** One coloured span per author. Unsaved text uses your own colour. */
+/** Coloured text span for each author. */
 function textSegments(text, runs, players, mine) {
   const colors = new Map((players || []).map((player) => [player.username, player.color]));
   const segments = [];
@@ -90,11 +110,38 @@ function DifficultyChip({ level }) {
   );
 }
 
+/** Player pill, lit when ready. */
+function ReadyDots({ players, titleFor }) {
+  return (
+    <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
+      {players.map((player) => (
+        <Box
+          component="span"
+          key={player.user_id}
+          title={titleFor(player)}
+          sx={{
+            px: 1.25,
+            py: 0.75,
+            borderRadius: 999,
+            border: "1px solid",
+            fontSize: 12,
+            borderColor: player.ready ? "rgba(61, 220, 151, 0.5)" : "divider",
+            bgcolor: player.ready ? "rgba(61, 220, 151, 0.12)" : "transparent",
+            color: player.ready ? "success.main" : "text.secondary",
+          }}
+        >
+          {player.username}
+        </Box>
+      ))}
+    </Stack>
+  );
+}
+
 function TeamPanel({ room, viewerId, canForce, onVote, onKick }) {
   const comp = room.mode === "comp";
-  // A vote needs three players, because the target cannot vote.
+  // A kick vote needs 3 players.
   const voteAllowed = room.players.length >= 3;
-  // Which player row has its menu open.
+  // Open player menu.
   const [menu, setMenu] = useState(null);
   const percent = room.team_total
     ? Math.round((100 * room.team_passed) / room.team_total)
@@ -105,54 +152,69 @@ function TeamPanel({ room, viewerId, canForce, onVote, onKick }) {
   const editorColor = editorRow?.color || "#4ea1ff";
 
   return (
-    <div className="card">
-      <h3 className="section-title">
-        <GroupsIcon fontSize="small" /> {comp ? "Players" : "Team"}
-      </h3>
-      <LinearProgress variant="determinate" value={percent} sx={{ height: 6, mb: 0.5 }} />
-      <span className="muted small">
+    <Panel>
+      <SectionTitle icon={<GroupsIcon fontSize="small" />}>
+        {comp ? "Players" : "Team"}
+      </SectionTitle>
+      <LinearProgress variant="determinate" value={percent} sx={{ mb: 0.75 }} />
+      <Typography variant="caption" color="text.secondary">
         {comp ? "Your best check: " : ""}
         {room.team_passed}/{room.team_total || 0} tests pass
-      </span>
-      <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 1 }} flexWrap="wrap" useFlexGap>
+      </Typography>
+      <Stack
+        direction="row"
+        spacing={0.5}
+        useFlexGap
+        sx={{ mt: 1.25, alignItems: "center", flexWrap: "wrap" }}
+      >
         {comp ? null : editing ? (
           <Chip
             size="small"
             variant="outlined"
             label={`${editor} is typing`}
-            sx={{
-              borderColor: editorColor,
-              color: editorColor,
-            }}
+            sx={{ borderColor: editorColor, color: editorColor }}
           />
         ) : (
           <Chip size="small" variant="outlined" label="Shared file idle" />
         )}
       </Stack>
-      <ul className="hint-list" style={{ marginTop: 12 }}>
+      <Box
+        component="ul"
+        sx={{ listStyle: "none", m: 0, mt: 1.5, p: 0, display: "grid", gap: 1.5 }}
+      >
         {room.players.map((player) => (
-          <li key={player.user_id}>
-            <p className="hint-head">
-              <span className="player-swatch" style={{ background: player.color }} />
-              <Link to={`/u/${player.username}`} style={{ color: player.color || undefined }}>
+          <Box component="li" key={player.user_id}>
+            <Stack
+              direction="row"
+              spacing={0.75}
+              useFlexGap
+              sx={{ alignItems: "center", flexWrap: "wrap", mb: 0.25 }}
+            >
+              <Swatch color={player.color} />
+              <Link
+                component={RouterLink}
+                to={`/u/${player.username}`}
+                underline="hover"
+                sx={{ color: player.color || "text.primary", fontWeight: 600, fontSize: 14 }}
+              >
                 {player.username}
               </Link>
-              {player.user_id === viewerId ? <span className="tag">you</span> : null}
-              {player.user_id === room.host_id ? <span className="tag">host</span> : null}
+              {player.user_id === viewerId ? <Tag>you</Tag> : null}
+              {player.user_id === room.host_id ? <Tag tone="warn">host</Tag> : null}
               {player.user_id !== viewerId && player.user_id !== room.host_id ? (
                 <Tooltip title={`Remove ${player.username}`}>
                   <IconButton
                     size="small"
                     aria-label={`Remove ${player.username}`}
                     onClick={(event) => setMenu({ anchor: event.currentTarget, player })}
-                    sx={{ ml: 0.5, p: 0.25, verticalAlign: "middle" }}
+                    sx={{ p: 0.25 }}
                   >
                     <MoreVertIcon sx={{ fontSize: 16 }} />
                   </IconButton>
                 </Tooltip>
               ) : null}
-            </p>
-            <p className="muted small">
+            </Stack>
+            <Typography variant="caption" color="text.secondary">
               {comp
                 ? player.solved
                   ? `fixed it · ${secondsLabel(player.time_ms)}`
@@ -162,10 +224,10 @@ function TeamPanel({ room, viewerId, canForce, onVote, onKick }) {
                   : room.code_by === player.username
                     ? "editing the shared file"
                     : "ready to help"}
-            </p>
-          </li>
+            </Typography>
+          </Box>
         ))}
-      </ul>
+      </Box>
 
       <KickMenu
         menu={menu}
@@ -176,11 +238,11 @@ function TeamPanel({ room, viewerId, canForce, onVote, onKick }) {
         voteAllowed={voteAllowed}
         forceAllowed={canForce}
       />
-    </div>
+    </Panel>
   );
 }
 
-/** Menu on one player: start a vote, or remove them now. */
+/** Player menu: start a vote or remove them now. */
 function KickMenu({
   menu,
   voteOpen,
@@ -217,7 +279,7 @@ function KickMenu({
   );
 }
 
-/** The open vote. Everyone but the target can answer. */
+/** Open kick vote. */
 function KickVote({ room, viewerId, onAnswer }) {
   const vote = room.kick_vote;
   if (!vote) return null;
@@ -226,18 +288,15 @@ function KickVote({ room, viewerId, onAnswer }) {
   const isTarget = vote.target_id === viewerId;
 
   return (
-    <Box
-      className="card"
-      sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, my: 1 }}
-    >
-      <strong>Vote: remove {vote.target} from the room?</strong>
-      <span className="muted small">
+    <Panel sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.25, my: 1.5 }}>
+      <Typography sx={{ fontWeight: 700 }}>Vote: remove {vote.target} from the room?</Typography>
+      <Typography variant="caption" color="text.secondary">
         {vote.yes} of {vote.need} yes needed · {vote.no} no
-      </span>
+      </Typography>
       {isTarget ? (
-        <span className="muted small">
+        <Typography variant="caption" color="text.secondary">
           The room is voting on you. You cannot vote.
-        </span>
+        </Typography>
       ) : mine === true ? (
         <Chip size="small" color="error" variant="outlined" label="You said yes" />
       ) : mine === false ? (
@@ -252,28 +311,60 @@ function KickVote({ room, viewerId, onAnswer }) {
           </Button>
         </Stack>
       ) : null}
-    </Box>
+    </Panel>
   );
 }
 
 function TensionFeed({ feed = [] }) {
   if (!feed.length) {
-    return <p className="muted small">Nothing has happened yet.</p>;
+    return (
+      <Typography variant="caption" color="text.secondary">
+        Nothing has happened yet.
+      </Typography>
+    );
   }
   return (
-    <ul className="feed">
+    <Box
+      component="ul"
+      sx={{
+        listStyle: "none",
+        m: 0,
+        p: 0,
+        display: "flex",
+        flexDirection: "column",
+        gap: 1,
+        maxHeight: 340,
+        overflowY: "auto",
+      }}
+    >
       {feed.map((item) => (
-        <li key={item.id} className={`feed-item kind-${item.kind}`}>
-          <span className="feed-text">{item.text}</span>
-          <span className="feed-time">{timeAgo(item.at)}</span>
-        </li>
+        <Box
+          component="li"
+          key={item.id}
+          sx={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 0.25,
+            px: 1.1,
+            py: 0.85,
+            borderLeft: "2px solid",
+            borderColor: FEED_COLOR[item.kind] || "divider",
+          }}
+        >
+          <Box component="span" sx={{ color: "#c9d5f0", fontSize: 12.5 }}>
+            {item.text}
+          </Box>
+          <Box component="span" sx={{ color: "text.secondary", fontSize: 11 }}>
+            {timeAgo(item.at)}
+          </Box>
+        </Box>
       ))}
-    </ul>
+    </Box>
   );
 }
 
-/** Room chat. One shared list. */
-function ChatPanel({ room, viewerId, onSend }) {
+/** Room chat. */
+function ChatPanel({ room, viewerId, onSend, sx }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const listRef = useRef(null);
@@ -297,28 +388,56 @@ function ChatPanel({ room, viewerId, onSend }) {
   }
 
   return (
-    <div className="card">
-      <h3 className="section-title">
-        <ChatBubbleOutlineIcon fontSize="small" /> Room chat
-      </h3>
+    <Panel sx={sx}>
+      <SectionTitle icon={<ChatBubbleOutlineIcon fontSize="small" />}>
+        Room chat
+      </SectionTitle>
       {messages.length ? (
-        <ul className="chat" ref={listRef}>
+        <Box
+          component="ul"
+          ref={listRef}
+          sx={{
+            listStyle: "none",
+            m: 0,
+            p: 0,
+            display: "flex",
+            flexDirection: "column",
+            gap: 1.25,
+            maxHeight: 260,
+            overflowY: "auto",
+          }}
+        >
           {messages.map((item) => (
-            <li
+            <Box
+              component="li"
               key={item.id}
-              className={item.user_id === viewerId ? "chat-item mine" : "chat-item"}
+              sx={{ display: "flex", flexDirection: "column", gap: 0.25 }}
             >
-              <p className="chat-head">
-                <span className="player-swatch" style={{ background: item.color }} />
-                <strong style={{ color: item.color || undefined }}>{item.username}</strong>
-                <span className="chat-time">{timeAgo(item.at)}</span>
-              </p>
-              <p className="chat-text">{item.text}</p>
-            </li>
+              <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+                <Swatch color={item.color} />
+                <Box component="strong" sx={{ color: item.color || "text.primary", fontSize: 12.5 }}>
+                  {item.username}
+                </Box>
+                <Box component="span" sx={{ ml: "auto", color: "text.secondary", fontSize: 11 }}>
+                  {timeAgo(item.at)}
+                </Box>
+              </Stack>
+              <Typography
+                sx={{
+                  fontSize: 13,
+                  color: item.user_id === viewerId ? "#ffffff" : "#dbe4f8",
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {item.text}
+              </Typography>
+            </Box>
           ))}
-        </ul>
+        </Box>
       ) : (
-        <p className="muted small">No messages yet. Say hello.</p>
+        <Typography variant="caption" color="text.secondary">
+          No messages yet. Say hello.
+        </Typography>
       )}
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 1.5 }}>
         <TextField
@@ -341,53 +460,66 @@ function ChatPanel({ room, viewerId, onSend }) {
           <SendIcon fontSize="small" />
         </IconButton>
       </Box>
-    </div>
+    </Panel>
   );
 }
 
 function TestTable({ result }) {
   if (!result) return null;
   return (
-    <div className="test-result">
-      <div className="test-summary">
-        <span className={result.ok ? "up" : "down"}>
+    <Box sx={{ mt: 1.75, borderTop: "1px solid", borderColor: "divider", pt: 1.5 }}>
+      <Stack
+        direction="row"
+        spacing={1.5}
+        useFlexGap
+        sx={{ mb: 1, alignItems: "center", flexWrap: "wrap" }}
+      >
+        <Box
+          component="span"
+          sx={{ fontSize: 13, fontWeight: 600, color: result.ok ? "success.main" : "error.main" }}
+        >
           {result.passed}/{result.total} passing
-        </span>
+        </Box>
         {result.error ? (
           <Alert severity="error" variant="outlined">
             {result.error}
           </Alert>
         ) : null}
-      </div>
-      <Table>
-        <TableHead>
-          <TableRow>
-            <TableCell>Call</TableCell>
-            <TableCell>Expected</TableCell>
-            <TableCell>Got</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {result.results.map((row) => (
-            <TableRow key={row.index}>
-              <TableCell sx={{ fontFamily: "ui-monospace, monospace" }}>{row.label}</TableCell>
-              <TableCell sx={{ fontFamily: "ui-monospace, monospace" }}>{row.expected}</TableCell>
-              <TableCell
-                sx={{ fontFamily: "ui-monospace, monospace", color: row.passed ? "#3ddc97" : "#ff6b81" }}
-              >
-                {row.error ? row.error : row.actual}
-              </TableCell>
+      </Stack>
+      <TableContainer>
+        <Table>
+          <TableHead>
+            <TableRow>
+              <TableCell>Call</TableCell>
+              <TableCell>Expected</TableCell>
+              <TableCell>Got</TableCell>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+          </TableHead>
+          <TableBody>
+            {result.results.map((row) => (
+              <TableRow key={row.index}>
+                <TableCell sx={{ fontFamily: MONO_FONT }}>{row.label}</TableCell>
+                <TableCell sx={{ fontFamily: MONO_FONT }}>{row.expected}</TableCell>
+                <TableCell
+                  sx={{
+                    fontFamily: MONO_FONT,
+                    color: row.passed ? "success.main" : "error.main",
+                  }}
+                >
+                  {row.error ? row.error : row.actual}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </Box>
   );
 }
 
 export default function Arena() {
   const params = useParams();
-  // The address bar can hide the code, so keep it in the tab.
+  // Keep the code in session storage when the URL hides it.
   const [storedCode] = useState(() => {
     try {
       return sessionStorage.getItem("cdb_room_code") || "";
@@ -408,7 +540,7 @@ export default function Arena() {
   const [result, setResult] = useState(null);
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
-  // Python waits for the interpreter on the first run, so the button says so.
+  // Python takes longer on the first run.
   const [running, setRunning] = useState(false);
   const [copied, setCopied] = useState(false);
   const [hideCode, setHideCode] = useState(() => {
@@ -419,13 +551,13 @@ export default function Arena() {
     }
   });
   const [suggest, setSuggest] = useState(null);
-  // The open menu in the waiting room list.
+  // Waiting room player menu.
   const [kickMenu, setKickMenu] = useState(null);
-  // The open menu on the result table.
+  // Result table player menu.
   const [podiumMenu, setPodiumMenu] = useState(null);
   const editorRef = useRef(null);
   const mirrorRef = useRef(null);
-  // One character and one line, in pixels.
+  // Character and line size in pixels.
   const charRef = useRef(null);
   const metrics = useRef({ char: 7.9, line: 20, top: 17, left: 15, width: 600 });
   const pendingCaret = useRef(null);
@@ -441,17 +573,17 @@ export default function Arena() {
       localStorage.setItem("cdb_last_room", state.room_code);
       sessionStorage.setItem("cdb_room_code", state.room_code);
     } catch {
-      /* private mode: nothing is saved */
+      /* storage is blocked */
     }
   }, []);
 
-  // A hidden room keeps the code masked until the host shows it.
+  // Hidden rooms start with the code masked.
   useEffect(() => {
     if (!room?.private) return;
     try {
       if (localStorage.getItem("cdb_hide_code") === null) setHideCode(true);
     } catch {
-      /* no storage: the code stays as it is */
+      /* no storage */
     }
   }, [room?.private]);
 
@@ -464,8 +596,7 @@ export default function Arena() {
     }
   }, [hideCode, room?.room_code]);
 
-  // Poll every 1.5 s. The first call joins, the rest only read.
-  // A hidden tab waits. Three misses in a row slow the poll to 5 s.
+  // Poll every 1.5s. The first call joins the room, the rest just read.
   useEffect(() => {
     if (!code) return undefined;
     let alive = true;
@@ -515,7 +646,7 @@ export default function Arena() {
       plan();
     }
 
-    // Coming back to the tab asks for news at once.
+    // Refresh at once when the tab becomes visible.
     function wake() {
       if (document.hidden || !alive) return;
       clearTimeout(timer);
@@ -541,7 +672,7 @@ export default function Arena() {
   const round = room?.current_round_data;
   const roundKey = `${code}:${round?.round ?? 0}:${round?.challenge_id ?? 0}`;
 
-  // A new bug brings a new file. Take the server copy.
+  // New round: load the server copy.
   useEffect(() => {
     if (!room) return;
     lastRev.current = room.code_rev ?? -1;
@@ -550,7 +681,7 @@ export default function Arena() {
     setResult(null);
   }, [roundKey]);
 
-  // A teammate saved. Pull it in unless you are typing.
+  // Pull teammate edits unless I am typing.
   useEffect(() => {
     if (!room) return;
     if (room.code_rev === lastRev.current) return;
@@ -585,11 +716,11 @@ export default function Arena() {
   const solved = Boolean(room?.round_solved);
   const locked = solved;
   const isHost = room?.host_id === user?.id;
-  // The host and an admin can remove a player at once. Everyone can start a vote.
+  // Hosts and admins can remove players at once.
   const canForce = isHost || Boolean(user?.is_admin);
   const leftMs = round?.ends_at ? Math.max(0, round.ends_at - (tick + offset)) : 0;
 
-  // The tab title shows the clock, so a player in another tab sees it.
+  // Show the clock in the tab title.
   useTitle(
     fatal
       ? "Room not open"
@@ -618,11 +749,11 @@ export default function Arena() {
       lastRev.current = state.code_rev ?? lastRev.current;
       absorb(state);
     } catch {
-      /* the next poll syncs again */
+      /* next poll will sync */
     }
   }
 
-  // A heartbeat every 0.7 s shows who is typing.
+  // Typing heartbeat.
   function pingTyping(cursor) {
     if (room?.status !== "playing" || solved) return;
     const now = Date.now();
@@ -637,13 +768,13 @@ export default function Arena() {
     setDraft(value);
     lastEditAt.current = Date.now();
     pingTyping(caret);
-    // Only a real keystroke asks for words.
+    // Only ask for words on a real keystroke.
     if (typeof caret === "number") refreshSuggest(value, caret);
     clearTimeout(pushTimer.current);
     pushTimer.current = setTimeout(() => pushCode(value, caret), PUSH_MS);
   }
 
-  /** Words that finish the one you are typing. */
+  /** Suggest words for the text at the caret. */
   function refreshSuggest(value, caret) {
     if (locked || room?.status !== "playing") {
       setSuggest(null);
@@ -659,7 +790,7 @@ export default function Arena() {
     const { char, line, top, left, width } = metrics.current;
     setSuggest({
       ...found,
-      // Nothing is picked yet, so Tab and Enter keep their normal job.
+      // Nothing picked yet.
       index: -1,
       top: top + lines.length * line + 2,
       left: Math.max(4, Math.min(left + lines[lines.length - 1].length * char, width - 240)),
@@ -712,8 +843,8 @@ export default function Arena() {
     }
   }
 
-      // Put the colour layer on the textarea. Read the padding, so a style
-    // change does not move the text.
+  // Line up the colour layer with the textarea and its padding,
+  // so the text does not move.
   function alignMirror() {
     const editor = editorRef.current;
     const mirror = mirrorRef.current;
@@ -728,9 +859,9 @@ export default function Arena() {
     const borderTop = parseFloat(style.borderTopWidth) || 0;
     const left = editorBox.left - mirrorBox.left + borderLeft + padLeft;
     const top = editorBox.top - mirrorBox.top + borderTop + padTop;
-    // clientWidth leaves out the scrollbar, so the wrap matches.
+    // Exclude the scrollbar so wrapping matches.
     const content = editor.clientWidth - padLeft - padRight;
-    // Same font as the textarea, so the popup can follow the caret.
+    // Measure the editor font for the popup position.
     const span = charRef.current;
     metrics.current = {
       char: span ? span.getBoundingClientRect().width / 10 : metrics.current.char,
@@ -744,7 +875,7 @@ export default function Arena() {
     mirror.style.paddingRight = `${Math.max(0, mirrorBox.width - left - content)}px`;
   }
 
-  // The colour layer sits behind the textarea and scrolls with it.
+  // Keep the colour layer in sync with the textarea scroll.
   function syncMirror(event) {
     const mirror = mirrorRef.current;
     if (!mirror) return;
@@ -766,14 +897,14 @@ export default function Arena() {
       try {
         localStorage.setItem("cdb_hide_code", next ? "1" : "0");
       } catch {
-        /* private mode: the choice is not saved */
+        /* storage is blocked */
       }
       return next;
     });
   }
 
-  // Tab indents. Shift+Tab outdents. Python wants four spaces, not a tab.
-  // Up and Down pick a word. Enter takes it only after you pick one.
+  // Tab indents, Shift+Tab outdents (4 spaces in Python).
+  // Up and Down move through suggestions; Enter accepts one.
   function handleEditorKeyDown(event) {
     if (suggest) {
       if (event.key === "Escape") {
@@ -799,11 +930,11 @@ export default function Arena() {
         acceptSuggest(suggest.index);
         return;
       }
-      // Tab and a plain Enter keep their normal job, and the list closes.
+      // Close the list so Tab and Enter work as usual.
       setSuggest(null);
     }
     if (event.key !== "Tab" || locked) return;
-    // The handler sits on the box around the textarea, so read the textarea.
+    // Handler is on the wrapper, so read the textarea.
     const area = editorRef.current;
     if (!area) return;
     event.preventDefault();
@@ -815,7 +946,7 @@ export default function Arena() {
     pendingCaret.current = { start: next.start, end: next.end };
   }
 
-  // JavaScript runs at once. Python runs in a worker, so it can wait.
+  // Python uses a worker; JavaScript runs directly.
   function runFor(source, target) {
     return target?.language === "py"
       ? runPyBugTests(source, target.fn_name, target.test_cases)
@@ -836,7 +967,7 @@ export default function Arena() {
       try {
         apply(await api.progress(code, outcome.passed, outcome.total));
       } catch {
-        /* the progress bar is only a hint, so ignore a failure */
+        /* progress is only a hint */
       }
     }
     return outcome;
@@ -922,6 +1053,42 @@ export default function Arena() {
     }
   }
 
+  async function handleLeave() {
+    const running = room?.status === "playing" || room?.status === "between_rounds";
+    if (running) {
+      let cost;
+      if (comp) {
+        cost = `You lose ${room.stake ?? 10} rating.`;
+      } else {
+        const rounds = Math.max(1, Number(room.rounds) || 1);
+        const solved = Math.min(Number(room.rounds_solved) || 0, rounds);
+        cost = `You leave with ${signed(solved - (rounds - solved))} rating.`;
+      }
+      const ask = comp ? `Forfeit this match? ${cost}` : `Quit this run? ${cost}`;
+      if (!window.confirm(ask)) return;
+    }
+    setBusy(true);
+    let closed = true;
+    try {
+      const result = await api.leaveRoom(code);
+      closed = Boolean(result?.closed);
+    } catch {
+      // The room may already be closed.
+    }
+    try {
+      if (closed) {
+        localStorage.removeItem("cdb_last_room");
+        sessionStorage.removeItem("cdb_room_code");
+      } else {
+        // Keep the room for the lobby rejoin button.
+        localStorage.setItem("cdb_last_room", code);
+      }
+    } catch {
+      // No storage to clear.
+    }
+    navigate("/");
+  }
+
   async function copyInvite() {
     const link = `${window.location.origin}/room/${code}`;
     try {
@@ -935,40 +1102,45 @@ export default function Arena() {
 
   if (!code) {
     return (
-      <main className="page">
-        <div className="card center-card">
-          <h1>Room code needed</h1>
-          <p className="muted">Open the invite link again, or pick a room in the lobby.</p>
-          <Button component={Link} to="/" variant="contained">
+      <Page>
+        <CenterPanel>
+          <Typography variant="h1" sx={{ mb: 1.25 }}>
+            Room code needed
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Open the invite link again, or pick a room in the lobby.
+          </Typography>
+          <Button component={RouterLink} to="/" variant="contained">
             Back to lobby
           </Button>
-        </div>
-      </main>
+        </CenterPanel>
+      </Page>
     );
   }
 
   if (fatal) {
     return (
-      <main className="page">
-        <div className="card center-card">
-          <h1>Room unavailable</h1>
-          <p className="muted">{fatal}</p>
-          <Button component={Link} to="/" variant="contained">
+      <Page>
+        <CenterPanel>
+          <Typography variant="h1" sx={{ mb: 1.25 }}>
+            Room unavailable
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            {fatal}
+          </Typography>
+          <Button component={RouterLink} to="/" variant="contained">
             Back to lobby
           </Button>
-        </div>
-      </main>
+        </CenterPanel>
+      </Page>
     );
   }
 
   if (!room) {
     return (
-      <main className="page">
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, color: "text.secondary" }}>
-          <CircularProgress size={18} />
-          <span>Joining room {code}…</span>
-        </Box>
-      </main>
+      <Page>
+        <Loading>Joining room {code}…</Loading>
+      </Page>
     );
   }
 
@@ -995,12 +1167,34 @@ export default function Arena() {
   );
 
   return (
-    <main className="page arena">
-      <header className="arena-head">
-        <div>
-          <span className="muted small">{comp ? "Comp room" : "Co-op room"}</span>
-          <Stack direction="row" spacing={0.5} alignItems="center">
-            <h1 className="room-code">{hideCode ? "••••••" : room.room_code}</h1>
+    <Page>
+      <Stack
+        component="header"
+        direction="row"
+        spacing={2}
+        useFlexGap
+        sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}
+      >
+        <Box>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ display: "block", fontWeight: 600 }}
+          >
+            {comp ? "Comp room" : "Co-op room"}
+          </Typography>
+          <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+            <Typography
+              variant="h1"
+              sx={{
+                fontFamily: MONO_FONT,
+                letterSpacing: "0.22em",
+                fontSize: { xs: 19, sm: 26 },
+                lineHeight: 1.3,
+              }}
+            >
+              {hideCode ? "••••••" : room.room_code}
+            </Typography>
             <Tooltip title={hideCode ? "Show room code" : "Hide room code"}>
               <IconButton
                 size="small"
@@ -1016,8 +1210,17 @@ export default function Arena() {
               </IconButton>
             </Tooltip>
           </Stack>
-        </div>
-        <div className="arena-head-right">
+        </Box>
+        <Stack
+          direction="row"
+          spacing={1}
+          useFlexGap
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap",
+            justifyContent: { xs: "flex-start", sm: "flex-end" },
+          }}
+        >
           <Chip
             size="small"
             variant="outlined"
@@ -1059,8 +1262,19 @@ export default function Arena() {
           >
             {copied ? "Link copied" : "Copy invite link"}
           </Button>
-        </div>
-      </header>
+          {room.status !== "finished" ? (
+            <Button
+              variant="outlined"
+              size="small"
+              color={room.status === "waiting" ? "inherit" : "error"}
+              onClick={handleLeave}
+              disabled={busy}
+            >
+              {room.status === "waiting" ? "Leave room" : comp ? "Forfeit" : "Quit"}
+            </Button>
+          ) : null}
+        </Stack>
+      </Stack>
 
       {actionError ? <Alert severity="error">{actionError}</Alert> : null}
       {linkNote ? <Alert severity="warning">{linkNote}</Alert> : null}
@@ -1070,51 +1284,92 @@ export default function Arena() {
       ) : null}
 
       {room.status === "waiting" ? (
-        <section className="waiting-grid">
-          <div className="card">
-            <h2>{comp ? "Waiting for players" : "Waiting for the team"}</h2>
-            <p className="muted">
+        <Box
+          sx={{
+            display: "grid",
+            gap: 2.25,
+            gridTemplateColumns: { xs: "1fr", md: "1.05fr 0.95fr" },
+          }}
+        >
+          <Panel
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 1,
+              alignItems: "flex-start",
+              minWidth: 0,
+              gridRow: { md: "span 2" },
+            }}
+          >
+            <Typography variant="h2">
+              {comp ? "Waiting for players" : "Waiting for the team"}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
               {comp
                 ? "Share the code. Each player races on their own copy of the bug."
                 : "Share the code — the first bug starts when the host says go."}
-            </p>
-            <div className="room-code-big">{hideCode ? "••••••" : room.room_code}</div>
+            </Typography>
+            <Box
+              sx={{
+                width: "100%",
+                my: 1.25,
+                p: { xs: 1.5, sm: 2.25 },
+                textAlign: "center",
+                fontFamily: MONO_FONT,
+                fontSize: { xs: 24, sm: 40 },
+                lineHeight: 1.25,
+                letterSpacing: { xs: "0.16em", sm: "0.3em" },
+                borderRadius: 3,
+                border: "1px dashed",
+                borderColor: "divider",
+                bgcolor: COLORS.bgSoft,
+              }}
+            >
+              {hideCode ? "••••••" : room.room_code}
+            </Box>
             {room.private ? (
-              <p className="muted small">Hidden room — it is not in the open list.</p>
+              <Typography variant="caption" color="text.secondary">
+                Hidden room — it is not in the open list.
+              </Typography>
             ) : null}
-            <p className="muted small">
+            <Typography variant="caption" color="text.secondary">
               {room.rounds} bug{room.rounds === 1 ? "" : "s"} · {room.round_seconds}s each ·{" "}
               {playerCount} player{playerCount === 1 ? "" : "s"} in the room
-            </p>
+            </Typography>
             {isHost ? (
               <Button
                 variant="contained"
                 startIcon={<PlayArrowIcon />}
                 onClick={handleStart}
                 disabled={busy}
+                sx={{ mt: 1 }}
               >
                 {busy ? "Starting…" : comp ? "Start comp match" : "Start co-op run"}
               </Button>
             ) : (
-              <p className="muted small">Waiting for the host to start the run…</p>
+              <Typography variant="caption" color="text.secondary">
+                Waiting for the host to start the run…
+              </Typography>
             )}
             {playerCount > 1 ? (
-              <p className="muted small">
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
                 To remove a player, open the ⋮ next to their name. Any player can start a
                 vote. The host and an admin can remove a player at once.
-              </p>
+              </Typography>
             ) : null}
-          </div>
+          </Panel>
 
-          <div className="card">
-            <h2>{comp ? "Players" : "Team"}</h2>
+          <Panel sx={{ minWidth: 0 }}>
+            <Typography variant="h2" sx={{ mb: 1.25 }}>
+              {comp ? "Players" : "Team"}
+            </Typography>
             {comp ? (
-              <div style={{ marginBottom: 12 }}>
-                <p className="muted small" style={{ marginTop: 0 }}>
+              <Box sx={{ mb: 1.5 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
                   One clock, one private copy for each player. The winner takes the stake
                   from every loser. The stake with the most picks wins. A split vote goes to
                   the host.
-                </p>
+                </Typography>
                 <ToggleButtonGroup
                   exclusive
                   size="small"
@@ -1129,67 +1384,83 @@ export default function Arena() {
                     </ToggleButton>
                   ))}
                 </ToggleButtonGroup>
-                <p className="muted small">
+                <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
                   Stake in play: <strong>{room.stake ?? 10}</strong> rating
-                </p>
-              </div>
+                </Typography>
+              </Box>
             ) : (
-              <p className="muted small">
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1.5 }}>
                 One shared editor, one clock. Each bug the team fixes adds 1 rating.
                 Each miss takes 1 away.
-              </p>
+              </Typography>
             )}
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableCell>Player</TableCell>
-                  {comp ? <TableCell align="right">Stake</TableCell> : null}
-                  <TableCell>Rating</TableCell>
-                  <TableCell align="right" sx={{ width: 40 }} />
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {room.players.map((player) => (
-                  <TableRow key={player.user_id} hover selected={player.user_id === user.id}>
-                    <TableCell>
-                      <span className="player-swatch" style={{ background: player.color }} />
-                      <Link to={`/u/${player.username}`}>{player.username}</Link>
-                      {player.user_id === room.host_id ? <span className="tag">host</span> : null}
-                    </TableCell>
-                    <TableCell>
-                      <EloBadge
-                        elo={player.elo}
-                        tier={player.tier}
-                        provisional={player.provisional}
-                        streak={player.streak}
-                        compact
-                      />
-                    </TableCell>
-                    {comp ? (
-                      <TableCell align="right">
-                        {room.stake_votes?.[String(player.user_id)] ?? "—"}
-                      </TableCell>
-                    ) : null}
-                    <TableCell align="right" sx={{ width: 40, pr: 0 }}>
-                      {player.user_id === user.id || player.user_id === room.host_id ? null : (
-                        <Tooltip title={`Remove ${player.username}`}>
-                          <IconButton
-                            size="small"
-                            aria-label={`Remove ${player.username}`}
-                            onClick={(event) =>
-                              setKickMenu({ anchor: event.currentTarget, player })
-                            }
-                            sx={{ p: 0.25 }}
-                          >
-                            <MoreVertIcon sx={{ fontSize: 16 }} />
-                          </IconButton>
-                        </Tooltip>
-                      )}
-                    </TableCell>
+            <TableContainer>
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Player</TableCell>
+                    <TableCell>Rating</TableCell>
+                    {comp ? <TableCell align="right">Stake</TableCell> : null}
+                    <TableCell align="right" sx={{ width: 40 }} />
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHead>
+                <TableBody>
+                  {room.players.map((player) => (
+                    <TableRow key={player.user_id} hover selected={player.user_id === user.id}>
+                      <TableCell>
+                        <Stack
+                          direction="row"
+                          spacing={0.75}
+                          useFlexGap
+                          sx={{ alignItems: "center", flexWrap: "wrap" }}
+                        >
+                          <Swatch color={player.color} />
+                          <Link
+                            component={RouterLink}
+                            to={`/u/${player.username}`}
+                            underline="hover"
+                            sx={{ fontWeight: 600 }}
+                          >
+                            {player.username}
+                          </Link>
+                          {player.user_id === room.host_id ? <Tag tone="warn">host</Tag> : null}
+                        </Stack>
+                      </TableCell>
+                      <TableCell>
+                        <EloBadge
+                          elo={player.elo}
+                          tier={player.tier}
+                          provisional={player.provisional}
+                          streak={player.streak}
+                          compact
+                        />
+                      </TableCell>
+                      {comp ? (
+                        <TableCell align="right">
+                          {room.stake_votes?.[String(player.user_id)] ?? "—"}
+                        </TableCell>
+                      ) : null}
+                      <TableCell align="right" sx={{ width: 40, pr: 0.5 }}>
+                        {player.user_id === user.id || player.user_id === room.host_id ? null : (
+                          <Tooltip title={`Remove ${player.username}`}>
+                            <IconButton
+                              size="small"
+                              aria-label={`Remove ${player.username}`}
+                              onClick={(event) =>
+                                setKickMenu({ anchor: event.currentTarget, player })
+                              }
+                              sx={{ p: 0.25 }}
+                            >
+                              <MoreVertIcon sx={{ fontSize: 16 }} />
+                            </IconButton>
+                          </Tooltip>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
 
             <KickMenu
               menu={kickMenu}
@@ -1200,23 +1471,35 @@ export default function Arena() {
               voteAllowed={playerCount >= 3}
               forceAllowed={canForce}
             />
-            <p className="muted small">
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.5 }}>
               {comp
                 ? "The player with the most fixed bugs wins. A tie moves no rating."
                 : "Rating: +1 for each bug the team fixes, −1 for each bug it misses. Everyone moves together."}
-            </p>
-          </div>
+            </Typography>
+          </Panel>
 
-          <ChatPanel room={room} viewerId={user.id} onSend={handleChat} />
-        </section>
+          <ChatPanel room={room} viewerId={user.id} onSend={handleChat} sx={{ minWidth: 0 }} />
+        </Box>
       ) : null}
 
       {room.status === "playing" && round ? (
-        <div className="arena-grid">
-          <section className="card panel-prompt">
-            <div className="panel-head">
-              <h2>{round.title}</h2>
-              <div className="editor-actions">
+        <Box
+          sx={{
+            display: "grid",
+            gap: 2.25,
+            alignItems: "start",
+            gridTemplateColumns: { xs: "1fr", md: "1fr 1fr", lg: "0.85fr 1.5fr 0.85fr" },
+          }}
+        >
+          <Panel component="section" sx={{ minWidth: 0 }}>
+            <Stack
+              direction="row"
+              spacing={1.5}
+              useFlexGap
+              sx={{ mb: 1.25, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}
+            >
+              <Typography variant="h2">{round.title}</Typography>
+              <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
                 <Chip
                   label={round.language === "py" ? "Python" : "JavaScript"}
                   size="small"
@@ -1224,27 +1507,67 @@ export default function Arena() {
                   sx={{ height: 22, fontSize: 11 }}
                 />
                 <DifficultyChip level={round.difficulty} />
-              </div>
-            </div>
-            <p className="prompt">{round.prompt}</p>
-            <h3 className="subsection">Test cases</h3>
-            <ul className="case-list">
+              </Stack>
+            </Stack>
+            <Typography sx={{ color: "#c9d5f0", fontSize: 14.5, mb: 1.5 }}>
+              {round.prompt}
+            </Typography>
+            <Typography variant="h3" sx={{ mb: 1 }}>
+              Test cases
+            </Typography>
+            <Box
+              component="ul"
+              sx={{
+                listStyle: "none",
+                m: 0,
+                mb: 1.5,
+                p: 0,
+                display: "flex",
+                flexDirection: "column",
+                gap: 0.75,
+              }}
+            >
               {round.test_cases.map((testCase, index) => (
-                <li key={index} className="mono">
+                <Box
+                  component="li"
+                  key={index}
+                  sx={{
+                    px: 1.25,
+                    py: 1,
+                    borderRadius: 2,
+                    bgcolor: COLORS.bgSoft,
+                    border: "1px solid",
+                    borderColor: "divider",
+                    color: "#b9c6e4",
+                    fontFamily: MONO_FONT,
+                    fontSize: 13,
+                    overflowX: "auto",
+                  }}
+                >
                   {round.fn_name}({testCase.args.map((arg) => JSON.stringify(arg)).join(", ")}) →{" "}
                   {JSON.stringify(testCase.expected)}
-                </li>
+                </Box>
               ))}
-            </ul>
-            <p className="muted small">
+            </Box>
+            <Typography variant="caption" color="text.secondary">
               Tests run in your browser only. Nothing you type is executed on the server.
-            </p>
-          </section>
+            </Typography>
+          </Panel>
 
-          <section className="card panel-editor">
-            <div className="panel-head">
-              <h2>{comp ? "Your fix" : "Shared fix"}</h2>
-              <div className="editor-actions">
+          <Panel component="section" sx={{ minWidth: 0 }}>
+            <Stack
+              direction="row"
+              spacing={1.5}
+              useFlexGap
+              sx={{ mb: 1.25, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}
+            >
+              <Typography variant="h2">{comp ? "Your fix" : "Shared fix"}</Typography>
+              <Stack
+                direction="row"
+                spacing={1}
+                useFlexGap
+                sx={{ alignItems: "center", flexWrap: "wrap" }}
+              >
                 {isHost ? (
                   <Button
                     variant="text"
@@ -1274,8 +1597,8 @@ export default function Arena() {
                 >
                   {solved ? "Fixed" : busy ? "Checking…" : checked ? "Check again" : "Submit fix"}
                 </Button>
-              </div>
-            </div>
+              </Stack>
+            </Stack>
 
             {typist ? (
               <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
@@ -1292,12 +1615,12 @@ export default function Arena() {
                     animation: "coopPulse 1.2s ease-in-out infinite",
                   }}
                 />
-                <span className="small" style={{ color: typist.color || undefined }}>
+                <Box component="span" sx={{ fontSize: 13, color: typist.color || "text.primary" }}>
                   <strong>{typist.username}</strong> is typing
                   {typeof typist.cursor === "number"
                     ? ` · ${cursorLabel(room.shared_code || draft, typist.cursor)}`
                     : ""}
-                </span>
+                </Box>
               </Box>
             ) : null}
 
@@ -1326,27 +1649,27 @@ export default function Arena() {
                         bgcolor: edit.color || "text.disabled",
                       }}
                     />
-                    <span className="small" style={{ color: edit.color || undefined }}>
+                    <Box component="span" sx={{ fontSize: 13, color: edit.color || "text.primary" }}>
                       <strong>{edit.username}</strong>{" "}
                       {edit.added ? `+${edit.added}` : ""}
                       {edit.removed ? ` −${edit.removed}` : ""}
-                    </span>
-                    <span className="muted small">
+                    </Box>
+                    <Box component="span" sx={{ color: "text.secondary", fontSize: 12.5 }}>
                       {typeof edit.line === "number"
                         ? `line ${edit.line}, col ${edit.col}`
                         : cursorLabel(draft, edit.start)}
-                    </span>
+                    </Box>
                   </Box>
                 ))}
               </Box>
             ) : (
-              <p className="muted small" style={{ marginTop: 0 }}>
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
                 {room.code_by
                   ? `Last edit by ${room.code_by} · ${timeAgo(room.code_at)}`
                   : comp
                     ? "Only you edit this copy."
                     : "Every edit appears for the whole team."}
-              </p>
+              </Typography>
             )}
 
             <Box
@@ -1429,8 +1752,8 @@ export default function Arena() {
                         WebkitTextFillColor: "transparent",
                         caretColor: me?.color || "#e9eefb",
                         bgcolor: "transparent",
-                        // The global form style adds a border and padding. Clear them,
-                        // or the caret misses the coloured text.
+                        // Remove the input border and padding so the caret lines up
+                        // with the coloured text.
                         "& textarea": {
                           color: "transparent",
                           WebkitTextFillColor: "transparent",
@@ -1523,29 +1846,76 @@ export default function Arena() {
             </Box>
 
             {solved ? (
-              <p className="submitted-note">
-                <TaskAltIcon fontSize="small" />{" "}
-                {comp
-                  ? "You fixed this bug. Wait for the clock or the host to end it."
-                  : "The team fixed this bug. Waiting for the others to move on."}
-              </p>
+              <Stack
+                direction="row"
+                spacing={0.75}
+                sx={{
+                  alignItems: "flex-start",
+                  mt: 1.25,
+                  px: 1.5,
+                  py: 1.25,
+                  borderRadius: 2.5,
+                  bgcolor: "rgba(61, 220, 151, 0.1)",
+                  border: "1px solid",
+                  borderColor: "rgba(61, 220, 151, 0.3)",
+                  color: "#a9f0d0",
+                  fontSize: 13,
+                }}
+              >
+                <TaskAltIcon sx={{ fontSize: 18, mt: 0.1 }} />
+                <Box component="span">
+                  {comp
+                    ? "You fixed this bug. Wait for the clock or the host to end it."
+                    : "The team fixed this bug. Waiting for the others to move on."}
+                </Box>
+              </Stack>
             ) : checked ? (
-              <p className="submitted-note">
-                <TaskAltIcon fontSize="small" /> You checked the fix at {secondsLabel(me?.time_ms)}.
-                {comp ? " Check again until it passes." : " Keep working together and check again until it passes."}
-              </p>
+              <Stack
+                direction="row"
+                spacing={0.75}
+                sx={{
+                  alignItems: "flex-start",
+                  mt: 1.25,
+                  px: 1.5,
+                  py: 1.25,
+                  borderRadius: 2.5,
+                  bgcolor: "rgba(61, 220, 151, 0.1)",
+                  border: "1px solid",
+                  borderColor: "rgba(61, 220, 151, 0.3)",
+                  color: "#a9f0d0",
+                  fontSize: 13,
+                }}
+              >
+                <TaskAltIcon sx={{ fontSize: 18, mt: 0.1 }} />
+                <Box component="span">
+                  You checked the fix at {secondsLabel(me?.time_ms)}.
+                  {comp
+                    ? " Check again until it passes."
+                    : " Keep working together and check again until it passes."}
+                </Box>
+              </Stack>
             ) : (
-              <p className="muted small">
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
                 {comp
                   ? "Changes save as you type. Submit when your fix passes every test."
                   : "Changes save as you type. Submit when the shared fix passes every test."}
-              </p>
+              </Typography>
             )}
 
             <TestTable result={result} />
-          </section>
+          </Panel>
 
-          <aside className="panel-side">
+          <Box
+            component="aside"
+            sx={{
+              display: "flex",
+              gap: 2,
+              flexDirection: { xs: "column", md: "row", lg: "column" },
+              flexWrap: { md: "wrap" },
+              gridColumn: { md: "1 / -1", lg: "auto" },
+              "& > *": { flex: { md: "1 1 280px", lg: "0 0 auto" }, minWidth: 0 },
+            }}
+          >
             <TeamPanel
               room={room}
               viewerId={user.id}
@@ -1554,21 +1924,30 @@ export default function Arena() {
               onKick={(player) => kickPlayer(player, true)}
             />
             <ChatPanel room={room} viewerId={user.id} onSend={handleChat} />
-            <div className="card">
-              <h3 className="section-title">
-                <BoltIcon fontSize="small" /> {comp ? "Comp feed" : "Team feed"}
-              </h3>
+            <Panel>
+              <SectionTitle icon={<BoltIcon fontSize="small" />}>
+                {comp ? "Comp feed" : "Team feed"}
+              </SectionTitle>
               <TensionFeed feed={room.feed} />
-            </div>
-          </aside>
-        </div>
+            </Panel>
+          </Box>
+        </Box>
       ) : null}
 
       {room.status === "between_rounds" ? (
-        <div className="arena-grid">
-          <section className="card">
-            <h2>Bug {summary?.round} complete</h2>
-            <p className="muted">
+        <Box
+          sx={{
+            display: "grid",
+            gap: 2.25,
+            alignItems: "start",
+            gridTemplateColumns: { xs: "1fr", md: "1fr 1fr", lg: "0.85fr 1.5fr 0.85fr" },
+          }}
+        >
+          <Panel component="section" sx={{ minWidth: 0 }}>
+            <Typography variant="h2" sx={{ mb: 1 }}>
+              Bug {summary?.round} complete
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
               {comp
                 ? summary?.results?.some((row) => row.solved)
                   ? `${summary.results
@@ -1588,52 +1967,58 @@ export default function Arena() {
                 : summary?.solved
                   ? "Every round you fix together counts."
                   : `Best run: ${summary?.passed || 0}/${summary?.total || 0} tests passing.`}
-            </p>
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableCell>Player</TableCell>
-                  <TableCell align="right">Checked</TableCell>
-                  {comp ? <TableCell align="right">Tests</TableCell> : null}
-                  <TableCell align="right">Time</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {summary?.results?.map((row) => (
-                  <TableRow key={row.user_id} hover selected={row.user_id === user.id}>
-                    <TableCell>{row.username}</TableCell>
-                    <TableCell align="right">{row.submitted ? "yes" : "no"}</TableCell>
-                    {comp ? (
-                      <TableCell align="right">
-                        {row.passed ?? 0}/{row.total ?? 0}
-                      </TableCell>
-                    ) : null}
-                    <TableCell align="right">
-                      {row.submitted ? secondsLabel(row.time_ms) : "—"}
-                    </TableCell>
+            </Typography>
+            <TableContainer>
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Player</TableCell>
+                    <TableCell align="right">Checked</TableCell>
+                    {comp ? <TableCell align="right">Tests</TableCell> : null}
+                    <TableCell align="right">Time</TableCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </section>
+                </TableHead>
+                <TableBody>
+                  {summary?.results?.map((row) => (
+                    <TableRow key={row.user_id} hover selected={row.user_id === user.id}>
+                      <TableCell>{row.username}</TableCell>
+                      <TableCell align="right">{row.submitted ? "yes" : "no"}</TableCell>
+                      {comp ? (
+                        <TableCell align="right">
+                          {row.passed ?? 0}/{row.total ?? 0}
+                        </TableCell>
+                      ) : null}
+                      <TableCell align="right">
+                        {row.submitted ? secondsLabel(row.time_ms) : "—"}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </Panel>
 
-          <section className="card ready-card">
-            <h2>Ready for bug {room.current_round + 1}?</h2>
-            <p className="muted">
+          <Panel
+            component="section"
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 1.5,
+              borderColor: "rgba(91, 140, 255, 0.4)",
+              minWidth: 0,
+            }}
+          >
+            <Typography variant="h2">Ready for bug {room.current_round + 1}?</Typography>
+            <Typography variant="body2" color="text.secondary">
               Ready {readyCount}/{playerCount}
-            </p>
-            <div className="ready-dots">
-              {room.players.map((player) => (
-                <span
-                  key={player.user_id}
-                  className={`ready-dot ${player.ready ? "on" : ""}`}
-                  title={`${player.username}${player.ready ? " is ready" : " is not ready"}`}
-                >
-                  {player.username}
-                </span>
-              ))}
-            </div>
-            <div className="ready-actions">
+            </Typography>
+            <ReadyDots
+              players={room.players}
+              titleFor={(player) =>
+                `${player.username}${player.ready ? " is ready" : " is not ready"}`
+              }
+            />
+            <Stack direction="row" spacing={1.25} useFlexGap sx={{ flexWrap: "wrap" }}>
               <Button
                 variant="contained"
                 onClick={() => handleReady(false)}
@@ -1646,13 +2031,23 @@ export default function Arena() {
                   Force continue
                 </Button>
               ) : null}
-            </div>
-            <p className="muted small">
+            </Stack>
+            <Typography variant="caption" color="text.secondary">
               The next bug starts the moment everyone is ready, or when the host forces it.
-            </p>
-          </section>
+            </Typography>
+          </Panel>
 
-          <aside className="panel-side">
+          <Box
+            component="aside"
+            sx={{
+              display: "flex",
+              gap: 2,
+              flexDirection: { xs: "column", md: "row", lg: "column" },
+              flexWrap: { md: "wrap" },
+              gridColumn: { md: "1 / -1", lg: "auto" },
+              "& > *": { flex: { md: "1 1 280px", lg: "0 0 auto" }, minWidth: 0 },
+            }}
+          >
             <TeamPanel
               room={room}
               viewerId={user.id}
@@ -1661,27 +2056,34 @@ export default function Arena() {
               onKick={(player) => kickPlayer(player, true)}
             />
             <ChatPanel room={room} viewerId={user.id} onSend={handleChat} />
-            <div className="card">
-              <h3 className="section-title">
-                <BoltIcon fontSize="small" /> {comp ? "Comp feed" : "Team feed"}
-              </h3>
+            <Panel>
+              <SectionTitle icon={<BoltIcon fontSize="small" />}>
+                {comp ? "Comp feed" : "Team feed"}
+              </SectionTitle>
               <TensionFeed feed={room.feed} />
-            </div>
-          </aside>
-        </div>
+            </Panel>
+          </Box>
+        </Box>
       ) : null}
 
       {room.status === "finished" ? (
-        <section className="podium-grid">
-          <div className="card podium">
-            <h2>{comp ? "Result" : "Team result"}</h2>
-            <p className="muted small">
+        <Box
+          sx={{
+            display: "grid",
+            gap: 2,
+            alignItems: "start",
+            gridTemplateColumns: { xs: "1fr", lg: "1.6fr 1fr" },
+          }}
+        >
+          <Panel component="section" sx={{ minWidth: 0 }}>
+            <Typography variant="h2">{comp ? "Result" : "Team result"}</Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5, mb: 1.25 }}>
               Run #{room.match_id} · {team?.solved ?? 0}/{team?.rounds ?? room.rounds}{" "}
               {comp ? "bugs fixed by the winner" : "bugs fixed together"}
-            </p>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5 }}>
+            </Typography>
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 1.5 }}>
               <EmojiEventsIcon sx={{ color: "#ffc857" }} />
-              <strong>
+              <Typography sx={{ fontWeight: 700, fontSize: 14.5 }}>
                 {comp
                   ? room.comp?.winner
                     ? `${room.comp.winner} wins ${room.comp.stake} rating from each other player.`
@@ -1689,69 +2091,126 @@ export default function Arena() {
                   : (team?.solved ?? 0) >= (team?.rounds ?? room.rounds)
                     ? "Clean sweep — every bug fixed."
                     : "Good run. Try to fix the rest next time."}
-              </strong>
-            </Box>
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableCell>Player</TableCell>
-                  <TableCell align="right">Bugs fixed</TableCell>
-                  <TableCell>Rating</TableCell>
-                  <TableCell align="right" sx={{ width: 40 }} />
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {(room.podium || []).map((row) => (
-                  <TableRow key={row.user_id} hover selected={row.user_id === user.id}>
-                    <TableCell>
-                      {comp ? <span className="muted small">#{row.rank} </span> : null}
-                      <Link to={`/u/${row.username}`}>{row.username}</Link>
-                      {row.streak >= 3 ? <span className="streak"> 🔥 {row.streak}</span> : null}
-                      <Stack direction="row" spacing={0.5} sx={{ mt: 0.5 }}>
-                        <TierBadge tier={row.tier} />
-                      </Stack>
-                    </TableCell>
-                    <TableCell align="right">{row.bugs_fixed ?? 0}</TableCell>
-                    <TableCell>
-                      <span className="muted">{row.elo_before} → </span>
-                      <strong>{row.elo_after}</strong>{" "}
-                      <span className={row.elo_delta >= 0 ? "up" : "down"}>
-                        ({signed(row.elo_delta)})
-                      </span>
-                      {row.provisional ? (
-                        <Tooltip title="Provisional rating: fewer than 10 games played">
-                          <span
-                            className="elo-prov"
-                            tabIndex={0}
-                            aria-label="Provisional rating: fewer than 10 games played"
-                          >
-                            ?
-                          </span>
-                        </Tooltip>
-                      ) : null}
-                    </TableCell>
-                    <TableCell align="right" sx={{ width: 40, pr: 0 }}>
-                      {row.user_id === user.id ||
-                      row.user_id === room.host_id ||
-                      !room.players.some((player) => player.user_id === row.user_id) ? null : (
-                        <Tooltip title={`Remove ${row.username}`}>
-                          <IconButton
-                            size="small"
-                            aria-label={`Remove ${row.username}`}
-                            onClick={(event) =>
-                              setPodiumMenu({ anchor: event.currentTarget, player: row })
-                            }
-                            sx={{ p: 0.25 }}
-                          >
-                            <MoreVertIcon sx={{ fontSize: 16 }} />
-                          </IconButton>
-                        </Tooltip>
-                      )}
-                    </TableCell>
+              </Typography>
+            </Stack>
+            <TableContainer>
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Player</TableCell>
+                    <TableCell align="right">Bugs fixed</TableCell>
+                    <TableCell>Rating</TableCell>
+                    <TableCell align="right" sx={{ width: 40 }} />
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHead>
+                <TableBody>
+                  {(room.podium || []).map((row) => (
+                    <TableRow key={row.user_id} hover selected={row.user_id === user.id}>
+                      <TableCell>
+                        <Stack
+                          direction="row"
+                          spacing={0.75}
+                          useFlexGap
+                          sx={{ alignItems: "center", flexWrap: "wrap" }}
+                        >
+                          {comp ? (
+                            <Box component="span" sx={{ color: "text.secondary", fontSize: 12.5 }}>
+                              #{row.rank}
+                            </Box>
+                          ) : null}
+                          <Link
+                            component={RouterLink}
+                            to={`/u/${row.username}`}
+                            underline="hover"
+                            sx={{ fontWeight: 600 }}
+                          >
+                            {row.username}
+                          </Link>
+                          {row.streak >= 3 ? (
+                            <Box
+                              component="span"
+                              sx={{ color: "warning.main", fontWeight: 700, fontSize: 13 }}
+                            >
+                              🔥 {row.streak}
+                            </Box>
+                          ) : null}
+                        </Stack>
+                        <Stack direction="row" spacing={0.5} sx={{ mt: 0.75 }}>
+                          <TierBadge tier={row.tier} />
+                        </Stack>
+                      </TableCell>
+                      <TableCell align="right">{row.bugs_fixed ?? 0}</TableCell>
+                      <TableCell>
+                        <Box component="span" sx={{ color: "text.secondary" }}>
+                          {row.elo_before} →
+                        </Box>{" "}
+                        <strong>{row.elo_after}</strong>{" "}
+                        <Box
+                          component="span"
+                          sx={{
+                            color:
+                              row.elo_delta > 0
+                                ? "success.main"
+                                : row.elo_delta < 0
+                                  ? "error.main"
+                                  : "text.secondary",
+                            fontWeight: 600,
+                          }}
+                        >
+                          ({signed(row.elo_delta)})
+                        </Box>
+                        {row.provisional ? (
+                          <Tooltip title="Provisional rating: fewer than 10 games played">
+                            <Box
+                              component="span"
+                              tabIndex={0}
+                              aria-label="Provisional rating: fewer than 10 games played"
+                              sx={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                width: 15,
+                                height: 15,
+                                ml: 0.5,
+                                border: "1px dashed",
+                                borderColor: "rgba(255, 200, 87, 0.65)",
+                                borderRadius: "50%",
+                                color: "warning.main",
+                                fontSize: 10,
+                                fontWeight: 700,
+                                lineHeight: 1,
+                                cursor: "help",
+                                verticalAlign: "middle",
+                              }}
+                            >
+                              ?
+                            </Box>
+                          </Tooltip>
+                        ) : null}
+                      </TableCell>
+                      <TableCell align="right" sx={{ width: 40, pr: 0.5 }}>
+                        {row.user_id === user.id ||
+                        row.user_id === room.host_id ||
+                        !room.players.some((player) => player.user_id === row.user_id) ? null : (
+                          <Tooltip title={`Remove ${row.username}`}>
+                            <IconButton
+                              size="small"
+                              aria-label={`Remove ${row.username}`}
+                              onClick={(event) =>
+                                setPodiumMenu({ anchor: event.currentTarget, player: row })
+                              }
+                              sx={{ p: 0.25 }}
+                            >
+                              <MoreVertIcon sx={{ fontSize: 16 }} />
+                            </IconButton>
+                          </Tooltip>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
             <KickMenu
               menu={podiumMenu}
               voteOpen={room.kick_vote}
@@ -1762,31 +2221,29 @@ export default function Arena() {
               forceAllowed={canForce}
             />
             {room.podium && !room.podium.some((row) => row.user_id === user.id) ? (
-              <p className="muted small">
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
                 You joined after this run ended. Queue below to play the next run.
-              </p>
+              </Typography>
             ) : null}
-            <div className="rematch-queue">
-              <p className="muted small">
+            <Box sx={{ display: "grid", gap: 1, mt: 2 }}>
+              <Typography variant="caption" color="text.secondary">
                 Rematch queue {rematchCount}/{playerCount}
-              </p>
-              <div className="ready-dots">
-                {room.players.map((player) => (
-                  <span
-                    key={player.user_id}
-                    className={`ready-dot ${player.ready ? "on" : ""}`}
-                    title={
-                      player.ready
-                        ? `${player.username} queued a rematch`
-                        : `${player.username} has not queued`
-                    }
-                  >
-                    {player.username}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <div className="podium-actions">
+              </Typography>
+              <ReadyDots
+                players={room.players}
+                titleFor={(player) =>
+                  player.ready
+                    ? `${player.username} queued a rematch`
+                    : `${player.username} has not queued`
+                }
+              />
+            </Box>
+            <Stack
+              direction="row"
+              spacing={1.5}
+              useFlexGap
+              sx={{ mt: 2, alignItems: "center", flexWrap: "wrap" }}
+            >
               <Button
                 variant="contained"
                 onClick={() => handleRematch(false)}
@@ -1799,44 +2256,63 @@ export default function Arena() {
                   Force rerun
                 </Button>
               ) : null}
-              <Button component={Link} to="/">
+              <Button onClick={handleLeave} disabled={busy}>
                 Back to lobby
               </Button>
-            </div>
-            <p className="muted small">
+            </Stack>
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.25 }}>
               Everyone has to queue before the next run starts. The host can force one at any time.
-            </p>
-          </div>
+            </Typography>
+          </Panel>
 
-          <div className="card">
-            <h3 className="section-title">
-              <TaskAltIcon fontSize="small" /> Bugs in this run
-            </h3>
-            <p className="muted small">Hints for every bug this run drew.</p>
-            <ul className="hint-list">
+          <Panel sx={{ minWidth: 0 }}>
+            <SectionTitle icon={<TaskAltIcon fontSize="small" />}>
+              Bugs in this run
+            </SectionTitle>
+            <Typography variant="caption" color="text.secondary">
+              Hints for every bug this run drew.
+            </Typography>
+            <Box
+              component="ul"
+              sx={{ listStyle: "none", m: 0, mt: 1.75, p: 0, display: "grid", gap: 1.75 }}
+            >
               {(room.review || []).map((item) => (
-                <li key={item.round}>
-                  <p className="hint-head">
-                    <span className="muted small">Bug {item.round}</span> <strong>{item.title}</strong>{" "}
+                <Box component="li" key={item.round}>
+                  <Stack
+                    direction="row"
+                    spacing={0.75}
+                    useFlexGap
+                    sx={{ mb: 0.35, alignItems: "center", flexWrap: "wrap" }}
+                  >
+                    <Box component="span" sx={{ color: "text.secondary", fontSize: 12.5 }}>
+                      Bug {item.round}
+                    </Box>
+                    <Box component="strong" sx={{ fontSize: 14 }}>
+                      {item.title}
+                    </Box>
                     <DifficultyChip level={item.difficulty} />
-                  </p>
-                  <p className={item.hint ? "hint-text" : "muted small"}>
+                  </Stack>
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ display: "block", lineHeight: 1.5 }}
+                  >
                     {item.hint || "No hint was submitted for this bug."}
-                  </p>
-                </li>
+                  </Typography>
+                </Box>
               ))}
-            </ul>
-          </div>
+            </Box>
+          </Panel>
 
-          <div className="card">
-            <h3 className="section-title">
-              <BoltIcon fontSize="small" /> {comp ? "Comp feed" : "Team feed"}
-            </h3>
+          <Panel sx={{ minWidth: 0 }}>
+            <SectionTitle icon={<BoltIcon fontSize="small" />}>
+              {comp ? "Comp feed" : "Team feed"}
+            </SectionTitle>
             <TensionFeed feed={room.feed} />
-          </div>
+          </Panel>
 
           <ChatPanel room={room} viewerId={user.id} onSend={handleChat} />
-        </section>
+        </Box>
       ) : null}
 
       <Snackbar
@@ -1846,6 +2322,6 @@ export default function Arena() {
         message="Invite link copied"
         anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
       />
-    </main>
+    </Page>
   );
 }

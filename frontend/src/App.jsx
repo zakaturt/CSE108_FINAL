@@ -1,4 +1,6 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import Box from "@mui/material/Box";
+import CssBaseline from "@mui/material/CssBaseline";
 import { ThemeProvider } from "@mui/material/styles";
 import { AuthProvider, useAuth } from "./auth.jsx";
 import theme from "./theme.js";
@@ -15,7 +17,7 @@ import { useTitle } from "./utils/useTitle.js";
 
 const APP = "Co'de'Bugging";
 
-/** The tab title for every page except the room, which sets its own. */
+/** Tab title for each page. The room sets its own. */
 function titleFor(pathname) {
   if (pathname === "/") return `Lobby · ${APP}`;
   if (pathname === "/login") return `Log in · ${APP}`;
@@ -39,7 +41,11 @@ function Shell() {
   const { pathname } = useLocation();
   useTitle(titleFor(pathname));
   if (!ready) {
-    return <div className="boot">Warming up the arena…</div>;
+    return (
+      <Box sx={{ py: 10, px: 3, textAlign: "center", color: "text.secondary" }}>
+        Warming up the arena…
+      </Box>
+    );
   }
   return (
     <>
@@ -63,7 +69,7 @@ function Shell() {
             </Protected>
           }
         />
-        {/* Keeps the room code out of the address bar. */}
+        {/* Hide the room code in the address bar. */}
         <Route
           path="/room"
           element={
@@ -99,6 +105,7 @@ function Shell() {
 export default function App() {
   return (
     <ThemeProvider theme={theme}>
+      <CssBaseline />
       <AuthProvider>
         <Shell />
       </AuthProvider>

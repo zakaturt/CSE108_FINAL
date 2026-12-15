@@ -40,7 +40,6 @@ export default function Navbar() {
   return (
     <AppBar
       position="sticky"
-      elevation={0}
       sx={{
         bgcolor: "rgba(8, 12, 24, 0.86)",
         backgroundImage: "none",
@@ -49,7 +48,7 @@ export default function Navbar() {
         borderColor: "divider",
       }}
     >
-      <Toolbar sx={{ gap: 1.5, minHeight: { xs: 56, sm: 64 } }}>
+      <Toolbar sx={{ gap: { xs: 1, sm: 1.5 }, px: { xs: 1.5, sm: 2.5 }, minHeight: { xs: 56, sm: 64 } }}>
         <Box
           component={RouterLink}
           to={user ? "/" : "/login"}
@@ -76,7 +75,12 @@ export default function Navbar() {
           variant="scrollable"
           scrollButtons="auto"
           allowScrollButtonsMobile
-          sx={{ flex: 1, minHeight: 48, "& .MuiTab-root": { minHeight: 48, minWidth: "auto", px: 2 } }}
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            minHeight: 46,
+            "& .MuiTab-root": { minHeight: 46, minWidth: "auto", px: { xs: 1.25, sm: 1.75 } },
+          }}
         >
           {links.map((link) => (
             <Tab key={link.to} label={link.label} component={RouterLink} to={link.to} />
@@ -94,6 +98,7 @@ export default function Navbar() {
                 gap: 1,
                 color: "text.primary",
                 textDecoration: "none",
+                "&:hover": { textDecoration: "none" },
               }}
             >
               <Avatar

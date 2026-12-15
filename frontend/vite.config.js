@@ -1,8 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// Flask serves frontend/dist, so production calls use /api. In dev, Vite sends
-// /api to the Flask server.
+// In dev, Vite forwards /api to Flask. Flask serves frontend/dist in production.
 export default defineConfig({
   plugins: [react()],
   server: {

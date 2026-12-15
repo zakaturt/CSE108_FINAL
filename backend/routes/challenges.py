@@ -1,8 +1,6 @@
-"""Bug challenge catalogue, player authoring, and admin review.
+"""Bug challenges: list, create and review.
 
-Every bug a player writes is stored as ``pending``. It only becomes part of the
-match pool when an admin approves it, either from /admin or through the review
-endpoint below. Authors can always see their own submissions and their status.
+Player bugs start as pending and join the match pool after admin approval.
 """
 
 import json
@@ -23,7 +21,7 @@ from models import (
 
 bp = Blueprint("api_challenges", __name__, url_prefix="/api/challenges")
 
-# JavaScript names may hold $, Python names may not.
+# JS names allow $, Python names do not.
 FN_NAME_RE = re.compile(r"^[A-Za-z_$][A-Za-z0-9_$]*$")
 PY_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 DIFFICULTIES = ("easy", "medium", "hard")
@@ -31,7 +29,7 @@ MAX_TESTS = 20
 
 
 def clean_test_cases(raw, fn_name):
-    """Validate ``[{"args": [...], "expected": ...}]`` and return compact JSON."""
+    """Check the test cases and return them as JSON."""
     if not isinstance(raw, list) or not raw:
         return None, "Add at least one test case"
     if len(raw) > MAX_TESTS:
@@ -57,7 +55,7 @@ def clean_test_cases(raw, fn_name):
 
 
 def visible_to(challenge, user):
-    """Approved bugs are public; authors and admins also see everything else."""
+    """Approved bugs are public. Authors and admins see the rest."""
     if challenge.status == STATUS_APPROVED:
         return True
     if not user:
@@ -75,7 +73,7 @@ def list_challenges():
 @bp.get("/mine")
 @login_required
 def my_challenges(user):
-    """A player's own submissions, newest first, with their review status."""
+    """The player's own submissions, newest first."""
     rows = (
         BugChallenge.query.filter_by(author_id=user.id)
         .order_by(BugChallenge.id.desc())
@@ -87,7 +85,7 @@ def my_challenges(user):
 @bp.get("/pending")
 @login_required
 def pending_challenges(user):
-    """The review queue: player submissions waiting for an admin decision."""
+    """Player submissions waiting for review."""
     if not user.is_admin:
         return jsonify(error="Only an admin can see the review queue"), 403
 
@@ -102,7 +100,7 @@ def pending_challenges(user):
 @bp.get("/all")
 @login_required
 def all_challenges(user):
-    """Admin view of every bug: pending, approved and rejected, newest first."""
+    """Every bug, newest first (admin only)."""
     if not user.is_admin:
         return jsonify(error="Only an admin can see every bug"), 403
 
@@ -148,7 +146,7 @@ def create_challenge(user):
     ).first()
     if existing and existing.status != STATUS_REJECTED:
         return jsonify(error="A challenge with that title already exists"), 409
-    # A title is unique, so a resubmission reuses its rejected row.
+    # Reuse a rejected row with the same title.
     if existing and existing.author_id != user.id:
         return jsonify(error="That rejected title belongs to another author"), 409
 
@@ -175,7 +173,7 @@ def create_challenge(user):
 @bp.post("/<int:challenge_id>/review")
 @login_required
 def review_challenge(user, challenge_id):
-    """Admin decision on a submitted bug: approve into the pool, or reject."""
+    """Approve or reject a submitted bug."""
     if not user.is_admin:
         return jsonify(error="Only an admin can review submitted bugs"), 403
 

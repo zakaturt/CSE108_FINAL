@@ -1,12 +1,8 @@
-/**
- * Runs Python tests in this worker, through Pyodide (Python in WebAssembly).
- *
- * The code never goes to Flask, so a player cannot run anything on the server.
- */
+/** Runs Python tests in a worker with Pyodide. Code never reaches the server. */
 
 const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/";
 
-// The test loop lives in Python, so the player code never touches JS.
+// The test loop runs in Python.
 const HARNESS = `
 import json
 
@@ -61,7 +57,7 @@ def run_bug_tests(source, fn_name, cases_json):
         try:
             value = fn(*(case.get("args") or []))
             row["actual"] = _show(value)
-            # Python compares 3.0 with 3 as equal, which the tests need.
+            # 3.0 == 3, which the tests expect.
             row["passed"] = bool(value == case.get("expected"))
         except BaseException as exc:
             row["error"] = _error_text(exc)

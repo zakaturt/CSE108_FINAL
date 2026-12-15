@@ -1,8 +1,4 @@
-"""PythonAnywhere WSGI entry point.
-
-In the PythonAnywhere Web tab, point the WSGI configuration file at this module
-and expose ``application`` (see README.md, Phase 6).
-"""
+"""WSGI entry point for PythonAnywhere."""
 
 import os
 import sys

@@ -49,7 +49,7 @@ For client work with hot reload, run `python backend/app.py` in one terminal and
 
 ## Play
 
-1. Make an account, or sign in as `admin` / `admin123` (the seeder makes this
+1. Make an account, or sign in as `admin` / `***` (the seeder makes this
    account).
 2. Create a room. Pick the number of bugs (1–10) and the seconds per bug
    (20–600). Pick co-op or comp mode.
@@ -156,6 +156,14 @@ Your profile shows your last 15 matches and a rating graph.
   on the result screen keeps their row there, because the row is match history.
 - Only the host and an admin can remove a player at once. Their row menu also has
   `Remove now`. A removed player cannot join the room again.
+- `Back to lobby` takes you out of the room. If the run is live, the button is
+  `Forfeit` in comp (you lose the stake) or `Quit` in co-op (you take the room
+  rating as it stands: +1 per bug fixed, -1 per bug missed). The last player out
+  closes the room. A quitter can rejoin the room from the lobby. The quit rating is
+  final for that match.
+- In co-op, a player who is not in the room when a bug is fixed or missed gets no
+  rating for the run. Only the host who is still in the room can start, force end,
+  force continue or force rerun. If the host leaves, the next player becomes host.
 - The editor suggests words in both languages. Two letters open a list of names from
   your own code, the function name in play and the language words. `Up` and `Down`
   move, `Tab` or `Enter` takes one, `Esc` closes the list.
@@ -213,6 +221,7 @@ Room calls need the login cookie. Each room call returns the full room state.
 | `GET /api/users/<username>` | – | Profile and the last 15 matches |
 | `GET /api/leaderboard` | – | Top 25 players |
 | `GET /api/rooms` | – | Rooms you can join: waiting and running |
+| `POST /api/rooms/<code>/leave` | – | Leaves the room. Settles a quit and closes an empty room |
 | `POST /api/rooms` | `{rounds, round_seconds, mode, stake}` | Makes a room (`201`) |
 | `POST /api/rooms/<code>/join` | – | Adds you to the room. Also runs on refresh. Works while the match runs |
 | `GET /api/rooms/<code>` | – | The room. The client polls this every 1.5 s |

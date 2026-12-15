@@ -1,10 +1,6 @@
-/**
- * Runs the tests in this browser tab. The code never goes to Flask.
- *
- * Each call has try/catch, so one bad case does not stop the rest.
- */
+/** Runs tests in the browser. Code never goes to Flask. */
 
-/** Stable text for a value, so key order does not matter. */
+/** Text key for a value, ignoring key order. */
 function canonical(value, stack = []) {
   if (value === null) return "null";
 
@@ -51,7 +47,7 @@ export function deepEqual(a, b) {
   return canonical(a) === canonical(b);
 }
 
-/** Text for the test table. It never throws. */
+/** Value as text for the test table. */
 export function show(value) {
   if (typeof value === "undefined") return "undefined";
   if (typeof value === "function") return "[function]";
@@ -75,10 +71,7 @@ function errorText(error) {
   return String(error);
 }
 
-/**
- * Run each case and return { ok, passed, total, results }. A syntax error stops
- * the run, but the case rows still come back for the table.
- */
+/** Run every case and return the rows for the test table. */
 export function runBugTests(code, fnName, testCases) {
   const cases = Array.isArray(testCases) ? testCases : [];
   const source = String(code ?? "");

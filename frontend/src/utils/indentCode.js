@@ -1,10 +1,7 @@
 const INDENT = "\t";
 const OUTDENT = /^( {1,2}|\t)/;
 
-/**
- * Indent or outdent the selected lines and move the caret with them.
- * The unit is a tab for JavaScript and four spaces for Python.
- */
+/** Indent or outdent selected lines and move the caret with them. */
 export function indentSelection(value, start, end, outdent = false, unit = INDENT) {
   const indent = unit || INDENT;
   const hasSelection = start !== end;
@@ -22,7 +19,7 @@ export function indentSelection(value, start, end, outdent = false, unit = INDEN
   const lineEnd = nextBreak === -1 ? value.length : nextBreak;
 
   const lines = value.slice(lineStart, lineEnd).split("\n");
-  // A tab undoes a tab or a short space run. Spaces undo a tab or the same run.
+  // Undo one indent, or part of it for spaces.
   const outdentRe =
     indent === INDENT ? OUTDENT : new RegExp(`^(\\t| {1,${indent.length}})`);
   const changed = lines.map((line) =>

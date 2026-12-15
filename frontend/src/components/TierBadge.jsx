@@ -5,7 +5,7 @@ import SchoolIcon from "@mui/icons-material/School";
 import TerminalIcon from "@mui/icons-material/Terminal";
 import WorkspacePremiumIcon from "@mui/icons-material/WorkspacePremium";
 
-/** One colour and icon per tier. Colours match App.css. */
+/** Colour for each tier. */
 export const TIER_COLOR = {
   "Syntax Novice": "#94a2c2",
   "Stack Tracer": "#5b8cff",
@@ -14,7 +14,7 @@ export const TIER_COLOR = {
   "Grand Debugger": "#ffc857",
 };
 
-/** Highest tier first, with its rating band. */
+/** Tiers from highest to lowest. */
 export const TIER_ORDER = [
   "Grand Debugger",
   "Patch Master",
@@ -53,6 +53,7 @@ export default function TierBadge({ tier, size = "small" }) {
       sx={{
         color,
         borderColor: `${color}66`,
+        bgcolor: `${color}14`,
         fontWeight: 600,
         "& .MuiChip-icon": { color },
       }}

@@ -1,6 +1,6 @@
-"""Load 12 JavaScript bugs, their 12 Python twins, and the demo admin.
+"""Load the starter bugs and the demo admin.
 
-Run it as often as you like: existing bugs and accounts stay as they are.
+Safe to run again: existing bugs and accounts stay the same.
 """
 
 import json
@@ -22,7 +22,7 @@ def _case(args, expected):
     return {"args": args, "expected": expected}
 
 
-# One nudge per bug. It points at the smell, never at the fix.
+# One hint per bug. Point at the problem, not the fix.
 HINTS = {
     "Sum the array": (
         "The loop adds nums[i] to sum, but it starts at i = 1. Trace total([2, 5, 3]) "
@@ -395,7 +395,7 @@ CHALLENGES = [
 ]
 
 
-# The same 12 ideas in Python. Names use underscores, so the language shows.
+# The same 12 bugs in Python.
 PY_CHALLENGES = [
     {
         "title": "Sum the array (Python)",
@@ -671,7 +671,7 @@ def seed():
                 db.func.lower(BugChallenge.title) == spec["title"].lower()
             ).first()
             if existing:
-                # Swap an old answer-style hint for the nudge.
+                # Replace old hints with the new ones.
                 if hint and existing.hint != hint:
                     existing.hint = hint
                     hinted += 1

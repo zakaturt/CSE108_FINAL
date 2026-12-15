@@ -1,7 +1,6 @@
-"""JWT-in-HttpOnly-cookie auth.
+"""Login with a JWT in an HttpOnly cookie.
 
-Single-origin deployment means the cookie needs no CORS workarounds. Bearer
-tokens are also accepted (same JWT) so scripts and tests can drive the API.
+Bearer tokens also work, so scripts and tests can call the API.
 """
 
 import datetime as dt
@@ -16,7 +15,7 @@ from extensions import db
 from models import User
 
 COOKIE_NAME = "cdb_token"
-PASSWORD_MAX_BYTES = 72  # bcrypt's hard limit
+PASSWORD_MAX_BYTES = 72  # bcrypt limit
 
 
 def hash_password(password):
@@ -81,7 +80,7 @@ def _raw_token():
 
 
 def current_user():
-    """The signed-in User, or None. Cached per request in ``g``."""
+    """Return the signed-in user, or None."""
     if getattr(g, "_cdb_user_loaded", False):
         return g._cdb_user
     g._cdb_user_loaded = True

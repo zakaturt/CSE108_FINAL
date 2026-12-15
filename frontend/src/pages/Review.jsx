@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link as RouterLink } from "react-router-dom";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
-import CircularProgress from "@mui/material/CircularProgress";
+import Link from "@mui/material/Link";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
+import { CenterPanel, Loading, MONO_FONT, Page, Panel } from "../ui.jsx";
 
 const DIFFICULTY_COLOR = { easy: "success", medium: "warning", hard: "error" };
 const STATUS_COLOR = { approved: "success", pending: "warning", rejected: "error" };
@@ -74,29 +77,38 @@ export default function Review() {
 
   if (!user?.is_admin) {
     return (
-      <main className="page">
-        <div className="card center-card">
-          <h1>Admins only</h1>
-          <Alert severity="warning">Your account cannot review bugs.</Alert>
-          <Button component={Link} to="/" variant="contained">
-            Back to lobby
-          </Button>
-        </div>
-      </main>
+      <Page>
+        <CenterPanel>
+          <Typography variant="h1" sx={{ mb: 1.5 }}>
+            Admins only
+          </Typography>
+          <Stack spacing={2} sx={{ alignItems: "center" }}>
+            <Alert severity="warning" sx={{ width: "100%" }}>
+              Your account cannot review bugs.
+            </Alert>
+            <Button component={RouterLink} to="/" variant="contained">
+              Back to lobby
+            </Button>
+          </Stack>
+        </CenterPanel>
+      </Page>
     );
   }
 
   return (
-    <main className="page">
-      <h1>Review bugs</h1>
-      <p className="muted">
-        Every bug in the game. Approve one to put it in the match pool. Reject one to take it out.
-      </p>
+    <Page sx={{ maxWidth: 1040 }}>
+      <Box>
+        <Typography variant="h1">Review bugs</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+          Every bug in the game. Approve one to put it in the match pool. Reject one to take it
+          out.
+        </Typography>
+      </Box>
 
       {error ? <Alert severity="error">{error}</Alert> : null}
       {notice ? <Alert severity="success">{notice}</Alert> : null}
 
-      <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mb: 2 }}>
+      <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
         {FILTERS.map((item) => (
           <Chip
             key={item.key}
@@ -106,25 +118,22 @@ export default function Review() {
             variant={filter === item.key ? "filled" : "outlined"}
           />
         ))}
-      </Box>
+      </Stack>
 
       {!rows ? (
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, color: "text.secondary" }}>
-          <CircularProgress size={18} />
-          <span>Loading the bugs…</span>
-        </Box>
+        <Loading>Loading the bugs…</Loading>
       ) : shown.length === 0 ? (
-        <section className="card">
-          <p className="muted" style={{ margin: 0 }}>
+        <Panel>
+          <Typography variant="body2" color="text.secondary">
             No bug matches this filter.
-          </p>
-        </section>
+          </Typography>
+        </Panel>
       ) : (
         <Box sx={{ display: "grid", gap: 2 }}>
           {shown.map((bug) => (
-            <section className="card" key={bug.id}>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-                <h2 style={{ margin: 0 }}>{bug.title}</h2>
+            <Panel key={bug.id} sx={{ display: "flex", flexDirection: "column", gap: 1.25 }}>
+              <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
+                <Typography variant="h2">{bug.title}</Typography>
                 <Chip
                   size="small"
                   variant="outlined"
@@ -143,18 +152,39 @@ export default function Review() {
                   color={STATUS_COLOR[bug.status] || "default"}
                   label={STATUS_LABEL[bug.status] || bug.status}
                 />
-                <span className="muted small">
-                  by <Link to={`/u/${bug.author}`}>{bug.author}</Link> · {bug.fn_name} ·{" "}
-                  {bug.test_cases.length} case{bug.test_cases.length === 1 ? "" : "s"}
-                </span>
+                <Typography variant="caption" color="text.secondary">
+                  by{" "}
+                  <Link component={RouterLink} to={`/u/${bug.author}`} underline="hover">
+                    {bug.author}
+                  </Link>{" "}
+                  · {bug.fn_name} · {bug.test_cases.length} case
+                  {bug.test_cases.length === 1 ? "" : "s"}
+                </Typography>
+              </Stack>
+
+              <Typography variant="body2" color="text.secondary">
+                {bug.prompt}
+              </Typography>
+              <Box
+                component="pre"
+                sx={{
+                  m: 0,
+                  p: 1.5,
+                  border: "1px solid",
+                  borderColor: "divider",
+                  borderRadius: 2,
+                  bgcolor: "rgba(8, 12, 24, 0.6)",
+                  fontFamily: MONO_FONT,
+                  fontSize: 12.5,
+                  lineHeight: 1.5,
+                  whiteSpace: "pre-wrap",
+                  overflowX: "auto",
+                }}
+              >
+                {bug.buggy_code}
               </Box>
 
-              <p className="muted" style={{ marginTop: 8 }}>
-                {bug.prompt}
-              </p>
-              <pre className="mono review-code">{bug.buggy_code}</pre>
-
-              <Box sx={{ display: "flex", gap: 1, mt: 1.5 }}>
+              <Stack direction="row" spacing={1}>
                 <Button
                   variant={bug.status === "approved" ? "outlined" : "contained"}
                   color="success"
@@ -173,11 +203,11 @@ export default function Review() {
                 >
                   {bug.status === "rejected" ? "Rejected" : "Reject"}
                 </Button>
-              </Box>
-            </section>
+              </Stack>
+            </Panel>
           ))}
         </Box>
       )}
-    </main>
+    </Page>
   );
 }

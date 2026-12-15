@@ -1,7 +1,4 @@
-/**
- * Small fetch wrapper for the API. Flask serves the build, so calls are
- * same-origin and the login cookie goes along by itself.
- */
+/** Small fetch wrapper. Flask serves the app, so cookies go with each call. */
 export const API_URL = import.meta.env.VITE_API_URL || "";
 
 function offlineMessage() {
@@ -54,6 +51,7 @@ export const api = {
   leaderboard: () => get("/api/leaderboard"),
 
   rooms: () => get("/api/rooms"),
+  leaveRoom: (code) => post(`/api/rooms/${encodeURIComponent(code)}/leave`),
   createRoom: (rounds, roundSeconds, mode = "coop", stake = 10, privateRoom = false) =>
     post("/api/rooms", {
       rounds,

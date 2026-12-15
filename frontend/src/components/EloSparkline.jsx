@@ -1,10 +1,14 @@
+import Box from "@mui/material/Box";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
 import { signed } from "../format.js";
+import { COLORS } from "../theme.js";
 
-const WIDTH = 320;
-const HEIGHT = 84;
-const PAD = 6;
+const WIDTH = 900;
+const HEIGHT = 150;
+const PAD = 12;
 
-/** Rating after each of the last 15 matches. Oldest on the left. */
+/** Rating for the last matches, oldest on the left. */
 export default function EloSparkline({ matches = [] }) {
   const points = matches
     .slice(0, 15)
@@ -14,11 +18,13 @@ export default function EloSparkline({ matches = [] }) {
 
   if (points.length < 2) {
     return (
-      <div className="sparkline empty">
-        <p className="muted">
-          {points.length === 1 ? "One match in the books — play another to draw the curve." : "No rated matches yet."}
-        </p>
-      </div>
+      <Box sx={{ py: 1.5 }}>
+        <Typography variant="body2" color="text.secondary">
+          {points.length === 1
+            ? "One match in the books — play another to draw the curve."
+            : "No rated matches yet."}
+        </Typography>
+      </Box>
     );
   }
 
@@ -38,20 +44,48 @@ export default function EloSparkline({ matches = [] }) {
   const trend = points[points.length - 1] - points[0];
 
   return (
-    <div className="sparkline">
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label="Rating over the last matches">
-        <polygon className="spark-area" points={area} />
-        <polyline className="spark-line" points={line} />
+    <Box>
+      <Box
+        component="svg"
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        role="img"
+        aria-label="Rating over the last matches"
+        sx={{ width: "100%", height: "auto", display: "block" }}
+      >
+        <polygon fill="rgba(91, 140, 255, 0.14)" points={area} />
+        <polyline
+          fill="none"
+          stroke={COLORS.accent}
+          strokeWidth="2.4"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          points={line}
+        />
         {coords.map(([x, y], index) => (
-          <circle key={index} className="spark-dot" cx={x} cy={y} r={index === coords.length - 1 ? 3.5 : 2} />
+          <circle
+            key={index}
+            cx={x}
+            cy={y}
+            r={index === coords.length - 1 ? 4 : 2.5}
+            fill="#cddaff"
+          />
         ))}
-      </svg>
-      <div className="spark-meta">
-        <span className="muted">
+      </Box>
+      <Stack
+        direction="row"
+        spacing={1.5}
+        sx={{ justifyContent: "space-between", mt: 0.5 }}
+      >
+        <Typography variant="caption" color="text.secondary">
           {matches.length} recent result{matches.length === 1 ? "" : "s"}
-        </span>
-        <span className={trend >= 0 ? "up" : "down"}>{signed(trend)} over that run</span>
-      </div>
-    </div>
+        </Typography>
+        <Typography
+          variant="caption"
+          sx={{ color: trend >= 0 ? "success.main" : "error.main", fontWeight: 600 }}
+        >
+          {signed(trend)} over that run
+        </Typography>
+      </Stack>
+    </Box>
   );
 }

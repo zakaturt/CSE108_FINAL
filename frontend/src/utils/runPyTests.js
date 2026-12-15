@@ -1,14 +1,8 @@
-/**
- * The Python side of runBugTests. Same result shape, so the table does not care
- * which language it shows.
- *
- * Python runs in a worker, so a code loop cannot lock the page. The worker is
- * killed when the time is up.
- */
+/** Python test runner. Uses a worker so code loops cannot freeze the page. */
 
 import { describeCall, show } from "./runBugTests.js";
 
-// Python is big, so the first run gets more time than later ones.
+// First run loads Pyodide, so it needs more time.
 const LOAD_MS = 90000;
 const RUN_MS = 8000;
 
@@ -64,7 +58,7 @@ function ask(message) {
   });
 }
 
-/** Run each case and return { ok, passed, total, results, error }. */
+/** Run the test cases and return the results. */
 export async function runPyBugTests(code, fnName, testCases) {
   const cases = Array.isArray(testCases) ? testCases : [];
   const name = String(fnName ?? "").trim();
@@ -125,7 +119,7 @@ export async function runPyBugTests(code, fnName, testCases) {
   return { ...done(report.error || ""), syntaxError: Boolean(report.syntaxError) };
 }
 
-/** True once Python has loaded in this tab. */
+/** True after Python has loaded. */
 export function pyIsWarm() {
   return booted;
 }

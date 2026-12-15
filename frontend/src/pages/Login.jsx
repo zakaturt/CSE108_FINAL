@@ -1,10 +1,14 @@
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link as RouterLink, Navigate, useNavigate } from "react-router-dom";
 import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Link from "@mui/material/Link";
 import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import LoginIcon from "@mui/icons-material/Login";
 import { useAuth } from "../auth.jsx";
+import { Panel } from "../ui.jsx";
 
 export default function Login() {
   const { user, signIn } = useAuth();
@@ -32,10 +36,25 @@ export default function Login() {
   }
 
   return (
-    <main className="auth-page">
-      <form className="card auth-card" onSubmit={handleSubmit}>
-        <h1>Sign in</h1>
-        <p className="muted">Fix bugs head to head. Your rating carries across every match.</p>
+    <Box
+      component="main"
+      sx={{ display: "flex", justifyContent: "center", px: 2, py: { xs: 4, sm: 7.5 } }}
+    >
+      <Panel
+        component="form"
+        onSubmit={handleSubmit}
+        sx={{
+          width: "100%",
+          maxWidth: 420,
+          display: "flex",
+          flexDirection: "column",
+          gap: 1.75,
+        }}
+      >
+        <Typography variant="h1">Sign in</Typography>
+        <Typography variant="body2" color="text.secondary">
+          Fix bugs head to head. Your rating carries across every match.
+        </Typography>
 
         <TextField
           label="Username"
@@ -59,10 +78,13 @@ export default function Login() {
           {busy ? "Signing in…" : "Sign in to debug"}
         </Button>
 
-        <p className="muted small">
-          New here? <Link to="/register">Create an account</Link>
-        </p>
-      </form>
-    </main>
+        <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center", fontSize: 13 }}>
+          New here?{" "}
+          <Link component={RouterLink} to="/register" underline="hover">
+            Create an account
+          </Link>
+        </Typography>
+      </Panel>
+    </Box>
   );
 }

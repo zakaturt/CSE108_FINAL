@@ -6,7 +6,7 @@ export function clock(ms) {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
-/** One decimal seconds, e.g. "42.3s". */
+/** Seconds with one decimal, e.g. "42.3s". */
 export function secondsLabel(ms) {
   if (ms === null || ms === undefined) return "—";
   return `${(ms / 1000).toFixed(1)}s`;
@@ -19,7 +19,7 @@ export function signed(value) {
   return String(number);
 }
 
-/** "just now", "3m ago", "2h ago". */
+/** Short relative time, such as "3m ago". */
 export function timeAgo(epochMs) {
   if (!epochMs) return "";
   const seconds = Math.max(0, Math.round((Date.now() - epochMs) / 1000));

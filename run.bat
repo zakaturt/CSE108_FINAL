@@ -1,12 +1,12 @@
 @echo off
 rem Double-click this file to start Co'de'Bugging on Windows.
-rem Closing this window (or Ctrl+C) stops the Flask server and frees the port.
+rem Closing this window (or Ctrl+C) stops the server and frees the port.
 setlocal EnableExtensions
 cd /d "%~dp0"
 
 if "%PORT%"=="" set "PORT=5000"
 
-rem A previous crash can leave the port bound; clear it before we start.
+rem A crash can leave the port busy; free it first.
 call :release_port
 
 where node >nul 2>&1
@@ -94,7 +94,7 @@ echo.
 pause
 exit /b %CODE%
 
-rem Free the port for the next run. Only python listeners are stopped.
+rem Free the port when done. Only python listeners are stopped.
 :release_port
 setlocal EnableExtensions
 set "KILLED="
